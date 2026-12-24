@@ -16,6 +16,15 @@ git clone git@github.com:hadevgit/ProxmoxIsoCreator.git proxmox-iso-builder
 cd proxmox-iso-builder && ./install.sh
 ```
 
+Sans droits `sudo`, tout s'installe dans votre dossier personnel :
+
+```bash
+./install.sh --sans-sudo
+```
+
+`sudo` ne sert qu'à l'installation : créer une ISO n'en a jamais besoin. Pour écrire l'ISO sur une clé USB sans `sudo`, copiez-la sur un poste
+Windows ou Mac et utilisez balenaEtcher, ou Rufus en mode « image DD ».
+
 Systèmes pris en charge : **Ubuntu 24.04** et **Debian 12** (Debian 13 et les Ubuntu plus récentes conviennent aussi). Aucun conteneur n'est utilisé.
 Sur Debian 12, l'outil officiel de Proxmox demande des bibliothèques plus récentes : elles sont rangées à part dans `/opt/proxmox-iso-builder`, le système n'est pas modifié.
 

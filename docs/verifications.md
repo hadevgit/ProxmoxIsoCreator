@@ -21,6 +21,7 @@ Essais du 24 décembre 2026 avec Proxmox VE 9.3-1, dans des machines virtuelles 
 | Reprise | déploiement rejoué entièrement sans rien casser |
 | Recréation d'ISO | projet en 9.2-1 recréé en 9.3-1 par `pib recreer` et par le menu, puis serveur installé avec cette ISO |
 | Ubuntu 24.04 et Debian 12 | systèmes neufs, sans conteneur : `install.sh` avec `sudo`, réinstallation, tous les tests, création d'une ISO |
+| Installation sans `sudo` | Ubuntu 24.04 : installation, création d'une ISO, désinstallation ; Debian 12 : chemin d'installation rejoué sur Ubuntu seulement |
 | ISO fabriquée sur Debian 12 | serveur installé avec cette ISO |
 
 ## Vérifié sans installation réelle
