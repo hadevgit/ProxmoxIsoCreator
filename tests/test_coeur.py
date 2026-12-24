@@ -129,6 +129,12 @@ class Validation(Cas):
     def test_ceph_a_deux_noeuds_refuse(self):
         self.refuse(4, lambda p: p["noeuds"].pop(), "au moins 3 nœuds")
 
+    def test_disques_par_modele(self):
+        p = exemple(2)
+        p["noeuds"][0].update(disques=["model:Samsung*"], donnees=[])
+        p["donnees"]["type"] = "aucun"
+        self.assertEqual(validation.bloquant(validation.valider(p)), [])
+
     def test_validation_ne_plante_jamais(self):
         """Chaque valeur remplacée par une valeur vide ou absurde : des erreurs lisibles, jamais d'exception."""
         def variantes(d, chemin=()):

@@ -37,6 +37,7 @@ pib
 ```
 
 1. **Nouveau projet** : l'assistant pose les questions utiles selon vos réponses. Tout est enregistré à chaque étape, vous pouvez quitter et reprendre.
+   À la fin, s'il reste des erreurs, seules les questions concernées sont reposées.
 2. **TEST** : vérifie tout et montre les commandes prévues, sans rien modifier.
 3. **ISO** : télécharge l'ISO officielle, contrôle sa somme SHA-256 et crée une ISO par serveur.
 4. Copiez chaque ISO sur une clé USB et démarrez le serveur dessus. L'installation dure quelques minutes.

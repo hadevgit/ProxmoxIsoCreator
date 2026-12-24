@@ -31,6 +31,17 @@ def verif(test, message):
 facultatif = lambda f: (lambda x: not x or f(x))
 
 
+class Rappel:
+    """Interface qui ajoute, au-dessus de chaque question, l'erreur à corriger."""
+
+    def __init__(self, ui, note):
+        self._ui, self._note = ui, note
+
+    def __getattr__(self, nom):
+        f = getattr(self._ui, nom)
+        return f if nom == "message" else lambda titre, texte, *a, **k: f(titre, self._note + texte, *a, **k)
+
+
 class Assistant:
     def __init__(self, ui, p, fichier):
         self.ui, self.p, self.fichier = ui, p, fichier
@@ -103,8 +114,7 @@ class Assistant:
         e("nombre", "Nœuds", self.nombre)
 
         if not cluster:
-            e("mode", "Réseau", lambda: self.menu(R, "mode", "Adresse IP du ou des serveurs.", [
-                ("fixe", "Adresse fixe (conseillé)"), ("dhcp", "Donnée par le DHCP pendant l'installation, puis figée")]))
+            e("mode", "Réseau", self.mode)
         if fixe:
             e("reseau_admin", "Réseau", self.premiere_ip)
             e("passerelle", "Réseau", lambda: self.saisie(R, "passerelle", "Passerelle (adresse de la box ou du routeur).", verif(V.ip_ok, "adresse IP invalide"),
@@ -159,10 +169,9 @@ class Assistant:
             e("donnees_nom", "Disques", lambda: self.saisie(X, "nom", "Nom du stockage de données dans Proxmox.",
                                                             verif(V.IDENT.fullmatch, "lettres, chiffres et tirets"), str))
         if cluster and len(p["noeuds"]) >= 3:
-            e("ceph", "Ceph", lambda: self.ouinon(C, "actif", "Installer Ceph (stockage réparti entre les nœuds) ?\nDemande 3 nœuds, des disques dédiés "
-                                                  "et un réseau rapide (10 Gbit/s ou plus)."))
+            e("ceph", "Ceph", self.ceph)
         if C["actif"]:
-            vs = versions.CEPH[versions.majeure(P["version_pve"])]
+            vs = self.versions_ceph()
             e("ceph_version", "Ceph", lambda: self.menu(C, "version", "Version de Ceph.", [(v, v.capitalize() + (" (conseillée)" if v == vs[0] else "")) for v in vs]), True)
             e("ceph_taille", "Ceph", lambda: self.saisie(C, "taille", "Nombre de copies de chaque donnée (3 conseillé).",
                                                          verif(lambda x: x.isdigit() and 2 <= int(x) <= 7, "entre 2 et 7"), int), True)
@@ -182,7 +191,7 @@ class Assistant:
                 e(f"ddonnees-{i}", f"Nœud {i + 1}", lambda n=n: self.disques(n, "donnees", f"du stockage « {X['nom']} » (effacés en post-installation)", True))
             if C["actif"]:
                 e(f"osd-{i}", f"Nœud {i + 1}", lambda n=n: self.disques(n, "osd", "de Ceph (OSD, effacés en post-installation)", True))
-            if S["depot"] == "enterprise" and versions.gere(P["version_pve"], "abonnement"):
+            if S["depot"] == "enterprise" and self.abonnement_possible():
                 e(f"abo-{i}", f"Nœud {i + 1}", lambda n=n: self.saisie(n, "abonnement", f"Clé d'abonnement de {n['nom']} (vide = à saisir plus tard)."))
 
         if cluster:
@@ -225,10 +234,8 @@ class Assistant:
         if self.p["projet"]["type"] == "cluster":
             self.p["reseau"]["mode"] = "fixe"
         else:       # ces réglages n'existent que pour un cluster
-            self.p["ceph"]["actif"] = False
+            self.sans_ceph()
             self.p["vlans"] = [v for v in self.p["vlans"] if v["role"] in ("admin", "stockage", "sauvegarde", "vm")]
-            for n in self.p["noeuds"]:
-                n["osd"], n["osd_db"] = [], ""
         return True
 
     def mot_de_passe(self):
@@ -298,8 +305,43 @@ class Assistant:
         while len(p["noeuds"]) < nb:
             p["noeuds"].append(modele.noeud(nom=f"pve{len(p['noeuds']) + 1:02d}"))
         if nb < 3:
-            p["ceph"]["actif"] = False
+            self.sans_ceph()
         return True
+
+    def sans_ceph(self):
+        self.p["ceph"]["actif"] = False
+        for n in self.p["noeuds"]:
+            n["osd"], n["osd_db"] = [], ""
+
+    def ceph(self):
+        if not self.ouinon(self.p["ceph"], "actif", "Installer Ceph (stockage réparti entre les nœuds) ?\nDemande 3 nœuds, des disques dédiés "
+                           "et un réseau rapide (10 Gbit/s ou plus)."):
+            return False
+        if not self.p["ceph"]["actif"]:
+            self.sans_ceph()
+        return True
+
+    def mode(self):
+        R = self.p["reseau"]
+        if not self.menu(R, "mode", "Adresse IP du ou des serveurs.", [
+                ("fixe", "Adresse fixe (conseillé)"), ("dhcp", "Donnée par le DHCP pendant l'installation, puis figée")]):
+            return False
+        if R["mode"] == "dhcp":         # les VLAN où le serveur a une adresse demandent une adresse fixe
+            R["vlan_admin"] = 0
+            self.p["vlans"] = [v for v in self.p["vlans"] if v["role"] == "vm"]
+        return True
+
+    def abonnement_possible(self):
+        try:
+            return versions.gere(self.p["projet"]["version_pve"], "abonnement")
+        except Erreur:
+            return False
+
+    def versions_ceph(self):
+        try:
+            return versions.CEPH[versions.majeure(self.p["projet"]["version_pve"])]
+        except (Erreur, KeyError):          # version de Proxmox invalide : signalée par les contrôles
+            return versions.CEPH[max(versions.CEPH)]
 
     def premiere_ip(self):
         N = self.p["noeuds"]
@@ -310,7 +352,7 @@ class Assistant:
         base = ipaddress.ip_interface(N[0]["ip"])
         pris = {n["ip"].split("/")[0] for n in N}
         for i, n in enumerate(N[1:], 1):
-            if not n["ip"] or ipaddress.ip_interface(n["ip"]).network != base.network:
+            if not V.cidr_hote_ok(n["ip"]) or ipaddress.ip_interface(n["ip"]).network != base.network:
                 a = f"{base.ip + i}/{base.network.prefixlen}"
                 n["ip"] = a if V.cidr_hote_ok(a) and base.ip + i in base.network and str(base.ip + i) not in pris else ""
         return True
@@ -366,6 +408,8 @@ class Assistant:
         if self.p["reseau"]["second_pont"]:
             if not self.menu(v, "pont", f"{lib} : quel réseau physique ?", [("vmbr0", "vmbr0 : cartes d'administration"), ("vmbr1", "vmbr1 : second réseau")]):
                 return False
+        else:
+            v["pont"] = "vmbr0"
         if v["role"] == "vm":
             v.setdefault("nom", "")
             ok = self.saisie(v, "nom", f"Nom du VLAN {v['id']} des machines virtuelles.", verif(facultatif(lambda x: len(x) <= 40), "40 caractères au plus"),
@@ -542,6 +586,36 @@ class Assistant:
                         continue
                     s["lvm"] = b
                 L.append(s)
+
+    # --- correction : seulement les questions liées aux erreurs
+    def a_corriger(self, erreurs, faites=()):
+        """Première question à poser pour ces erreurs, ou None."""
+        E = {e.cle: e for e in self.etapes()}
+        return next((E[c] for m in erreurs for c in m.questions if c in E and c not in faites), None)
+
+    def corriger(self, controle):
+        """Pose une fois chaque question liée à une erreur ; une erreur déjà réglée par une réponse précédente n'en pose plus.
+        « controle » renvoie les erreurs restantes. Renvoie False si l'utilisateur revient en arrière dès la première question."""
+        ui, faites, reprise = self.ui, [], None
+        try:
+            while True:
+                erreurs = controle()
+                e = next((x for x in self.etapes() if x.cle == reprise), None) or self.a_corriger(erreurs, faites)
+                reprise = None
+                if e is None:
+                    return True
+                liees = [m for m in erreurs if e.cle in m.questions]
+                self.titre = f"À corriger : {len(erreurs)}   {e.section}"
+                self.ui = Rappel(ui, "".join(f"!! {m}\n" for m in liees[:3]) + ("\n" if liees else ""))
+                if e.fonction():
+                    faites.append(e.cle)
+                    modele.enregistrer(self.p, self.fichier)
+                elif faites:
+                    reprise = faites.pop()
+                else:
+                    return False
+        finally:
+            self.ui = ui
 
     # --- déroulement
     def lancer(self):

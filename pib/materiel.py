@@ -4,6 +4,7 @@ import os
 import subprocess
 
 from . import modele, tomlio
+from .validation import message
 from .tomlio import Erreur
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,18 +84,20 @@ def trouver(inv, ref):
 
 def controler(p, n, inv):
     """Compare les choix du projet au matériel réellement présent."""
-    A = []
-    for d in n["disques"] + n["donnees"] + n["osd"] + ([n["osd_db"]] if n["osd_db"] else []):
-        if not d.startswith("model:") and not trouver(inv, d):
-            A.append(("erreur", f"{n['nom']} : disque {d} absent de l'inventaire"))
-    for m in n["cartes"] + n["cartes2"]:
-        if m != "*" and m not in [x for c in inv["cartes"] for x in (c["mac"].lower(), c["nom"])]:
-            A.append(("erreur", f"{n['nom']} : carte réseau {m} absente de l'inventaire"))
+    A, i = [], p["noeuds"].index(n)
+    for cle, liste in (("disques", n["disques"]), ("ddonnees", n["donnees"]), ("osd", n["osd"] + ([n["osd_db"]] if n["osd_db"] else []))):
+        for d in liste:
+            if not d.startswith("model:") and not trouver(inv, d):
+                A.append(("erreur", message(f"{n['nom']} : disque {d} absent de l'inventaire", f"{cle}-{i}")))
+    for cle in ("cartes", "cartes2"):
+        for m in n[cle]:
+            if m != "*" and m not in [x for c in inv["cartes"] for x in (c["mac"].lower(), c["nom"])]:
+                A.append(("erreur", message(f"{n['nom']} : carte réseau {m} absente de l'inventaire", f"{cle}-{i}")))
     T = [trouver(inv, d) for d in n["disques"] if not d.startswith("model:")]
     T = [d for d in T if d]
     for d in T:
         if d["taille"] < 16e9:
-            A.append(("erreur", f"{n['nom']} : {d['nom']} trop petit ({taille(d['taille'])}) pour le système"))
+            A.append(("erreur", message(f"{n['nom']} : {d['nom']} trop petit ({taille(d['taille'])}) pour le système", f"disques-{i}")))
         if d["transport"] == "usb":
             A.append(("avertissement", f"{n['nom']} : {d['nom']} est un disque USB"))
     if len(T) > 1 and max(d["taille"] for d in T) > 1.1 * min(d["taille"] for d in T):

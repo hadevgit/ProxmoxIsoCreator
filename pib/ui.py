@@ -98,7 +98,9 @@ class Whiptail(Base):
 
     def message(self, titre, texte):
         h, l, _ = self._taille(texte)
-        self._appel(titre, "--scrolltext", "--msgbox", texte, str(h), str(l))
+        lignes = sum(max(1, -(-len(x) // (l - 4))) for x in texte.split("\n"))
+        # la zone défilante prend le clavier (il faut alors Tab avant Entrée) : seulement si le texte dépasse
+        self._appel(titre, *(["--scrolltext"] if lignes > h - 7 else []), "--msgbox", texte, str(h), str(l))
 
     def menu(self, titre, texte, options, defaut=None):
         h, l, n = self._taille(texte, len(options))

@@ -9,14 +9,25 @@ from .journal import journal
 from .tomlio import Erreur
 
 
-def controler(p, fichier, afficher=True):
-    """Toutes les vérifications locales. Lève Erreur si le projet ne peut pas être installé."""
+def anomalies(p, fichier):
+    """Toutes les vérifications locales : réglages, puis comparaison au matériel et construction des réponses."""
     A = validation.valider(p)
     if not validation.bloquant(A):
-        for n in p["noeuds"]:
+        for i, n in enumerate(p["noeuds"]):
             inv = materiel.lire(fichier, n["nom"])
-            if inv:
-                A += materiel.controler(p, n, inv)
+            M = materiel.controler(p, n, inv) if inv else []
+            A += M
+            if not validation.bloquant(M):
+                try:
+                    reponse.construire(p, n, inv)
+                except Erreur as e:
+                    A.append(("erreur", validation.message(str(e), f"disques-{i}")))
+    return A
+
+
+def controler(p, fichier, afficher=True):
+    """Lève Erreur si le projet ne peut pas être installé."""
+    A = anomalies(p, fichier)
     if afficher:
         for n, m in A:
             journal(f"  [{n}] {m}")
@@ -173,9 +184,34 @@ def _pause():
         raise interface.Quitter()
 
 
+def corriger(u, p, fichier):
+    """Montre les erreurs, puis ne pose que les questions concernées. Renvoie True si le projet est valide."""
+    controle = lambda: validation.bloquant(anomalies(p, fichier))
+    aide = assistant.Assistant(u, p, fichier)
+    while True:
+        E = controle()
+        if not E:
+            return True
+        liste = f"{len(E)} erreur(s) à corriger :\n\n" + "\n".join(f"- {m}" for m in E)
+        if not aide.a_corriger(E):
+            u.message("À corriger", f"{liste}\n\nL'assistant n'a pas de question pour cela : modifiez {fichier}")
+            return False
+        u.message("À corriger", f"{liste}\n\nSeules les questions concernées vont s'afficher.\n« Retour » à la première question arrête la correction.")
+        if not aide.corriger(controle):
+            return False
+
+
 def assister(u, fichier, nom):
     p = modele.charger(fichier) if os.path.exists(fichier) else modele.nouveau(nom)
     a = p.get("assistant", {})
+    E = validation.bloquant(anomalies(p, fichier)) if a.get("fini") else []
+    if E:
+        r = u.menu("Modifier", f"Ce projet contient {len(E)} erreur(s).", [("erreurs", "Corriger seulement les erreurs"), ("tout", "Repasser toutes les questions (réponses gardées)")], "erreurs")
+        if r is None:
+            return
+        if r == "erreurs":
+            bilan(u, p, fichier)
+            return
     if a.get("etape", "niveau") != "niveau":
         r = u.menu("Reprise", "Ce projet n'est pas terminé.", [("suite", "Reprendre où je m'étais arrêté"), ("debut", "Repasser toutes les questions (réponses gardées)")], "suite")
         if r is None:
@@ -184,12 +220,12 @@ def assister(u, fichier, nom):
             a["etape"] = "niveau"
     if not assistant.Assistant(u, p, fichier).lancer():
         return
-    try:
-        A = controler(p, fichier, False)
-        texte = "Le projet est valide.\n\n" + "\n".join(f"- {m}" for _, m in A)
-    except Erreur as e:
-        texte = str(e)
-    u.message("Bilan", texte)
+    bilan(u, p, fichier)
+
+
+def bilan(u, p, fichier):
+    if corriger(u, p, fichier):
+        u.message("Bilan", "Le projet est valide.\n\n" + "\n".join(f"- {m}" for _, m in anomalies(p, fichier)))
 
 
 def menu_projet(u, nom):
@@ -223,6 +259,8 @@ def menu_projet(u, nom):
                         u.message(L[-1], h.read()[-20000:])
                 else:
                     u.message("Journal", "Aucun journal pour l'instant.")
+                continue
+            if c != "vm" and not corriger(u, p, fichier):
                 continue
             if c == "test":
                 mode_test(p, fichier)
