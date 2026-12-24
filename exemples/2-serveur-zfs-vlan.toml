@@ -1,0 +1,55 @@
+# Exemple. Copiez-le dans ~/proxmox-iso-builder/<nom>/projet.toml, puis « pib assistant <nom> » pour définir
+# le mot de passe root (vide exprès ici) et la clé SSH, et adapter le reste.
+# Un serveur, miroir ZFS choisi par numéro de série, VLAN pour les VM et sauvegardes sur PBS.
+[projet]
+nom = "agence"
+type = "autonome"
+version_pve = "9.3-1"
+site = "LYON1"
+domaine = "agence.lan"
+
+[systeme]
+email = "admin@example.com"
+
+[reseau]
+passerelle = "192.168.10.1"
+dns = ["192.168.10.1", "9.9.9.9"]
+
+[disques]
+fs = "zfs"
+raid = "raid1"
+arc_max = 8192
+
+[[noeuds]]
+nom = "pve01"
+ip = "192.168.10.11/24"
+cartes = ["bc:24:11:00:00:01"]
+disques = ["serie:S4EWNX0R100001", "serie:S4EWNX0R100002"]
+
+[[vlans]]
+id = 50
+role = "stockage"
+reseau = "10.10.50.0/24"
+
+[[vlans]]
+id = 100
+role = "vm"
+nom = "LYON1-BUREAUTIQUE-100"
+
+[[vlans]]
+id = 110
+role = "vm"
+nom = "LYON1-DMZ-110"
+
+[[stockages]]
+id = "nas1"
+type = "nfs"
+serveur = "10.10.50.5"
+export = "/volume1/proxmox"
+contenu = ["iso", "vztmpl", "backup"]
+
+[sauvegarde]
+actif = true
+serveur = "192.168.10.20"
+datastore = "principal"
+utilisateur = "sauvegarde@pbs!pve"
