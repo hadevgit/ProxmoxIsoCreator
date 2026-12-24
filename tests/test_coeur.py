@@ -5,7 +5,7 @@ import shutil
 import unittest
 
 from commun import EXEMPLES, HASH, Cas, exemple
-from pib import iso, materiel, modele, rapport, reponse, tomlio, validation
+from pib import iso, materiel, modele, noms, rapport, reponse, tomlio, validation
 from pib.tomlio import Erreur
 
 
@@ -30,6 +30,39 @@ class Projet(Cas):
         for x in ("../x", "a/b", "", "-x", "a b"):
             with self.assertRaises(Erreur):
                 modele.chemin_projet(x)
+
+
+class Noms(Cas):
+    """Le fichier de projet est en anglais, les anciens fichiers en français restent lisibles."""
+
+    def test_toutes_les_cles_sont_traduites(self):
+        self.assertEqual(set(noms.SECTIONS), set(modele.DEFAUTS) | {"assistant"})
+        for s, v in modele.DEFAUTS.items():
+            if isinstance(v, dict):
+                self.assertEqual(set(noms.CLES[s]), set(v), s)
+        self.assertEqual(set(noms.CLES["noeuds"]), set(modele.NOEUD))
+        self.assertEqual(set(noms.CLES["stockages"]), validation.CHAMPS_STOCKAGE)
+        for s, t in noms.CLES.items():
+            self.assertEqual(len(set(t.values())), len(t), s)
+
+    def test_aller_retour_et_ancien_fichier(self):
+        for i in range(1, len(EXEMPLES) + 1):
+            p = exemple(i)
+            p["assistant"] = {"complet": True, "etape": "dns", "fini": False}
+            f = noms.vers_fichier(p)
+            self.assertFalse({"projet", "noeuds", "reseau", "donnees"} & set(f))
+            self.assertNotIn("autonome", str(f))
+            modele.enregistrer(p, self.fichier)
+            self.assertEqual(modele.charger(self.fichier), p)
+            tomlio.ecrire_fichier(self.fichier, tomlio.ecrire(p).replace("serial:", "serie:"))      # tel qu'écrit avant la 1.2
+            self.assertEqual(modele.charger(self.fichier), p)
+
+    def test_noms_refuses(self):
+        for texte, attendu in (('[project]\nnom = "x"', "project.nom"), ('[projects]\nname = "x"', "projects"), ('[project]\ntype = "autonome"', "standalone"),
+                               ('[network]\nbond = 3', "network.bond"), ('project = "x"', "project")):
+            tomlio.ecrire_fichier(self.fichier, texte)
+            with self.assertRaisesRegex(Erreur, attendu):
+                modele.charger(self.fichier)
 
 
 class Validation(Cas):
@@ -66,7 +99,7 @@ class Validation(Cas):
             (1, met("reseau", "vlan_admin", v=1), "entre 2 et 4094"),
             (2, met("disques", "raid", v="raidz-1"), "au moins 3"),
             (2, met("disques", "raid", v="raid10"), "au moins 4"),
-            (2, met("noeuds", 0, "donnees", v=["sdc"]), "donnees.type vaut"),
+            (2, met("noeuds", 0, "donnees", v=["sdc"]), "data.type vaut"),
             (2, met("sauvegarde", "empreinte", v="AA:BB"), "empreinte SHA-256"),
             (2, met("stockages", 0, "export", v="volume1"), "commence par"),
             (2, met("vlans", 0, "reseau", v="192.168.10.0/25"), "chevauche"),
@@ -82,11 +115,11 @@ class Validation(Cas):
             (3, met("reseau", "mode", v="dhcp"), "IP fixes"),
             (3, met("replications", 0, "cible", v="pve09"), "nœud cible inconnu"),
             (4, met("projet", "version_pve", v="9.1-1"), "9.3"),
-            (4, met("noeuds", 0, "osd", v=["serie:SYS1A"]), "plusieurs usages"),
+            (4, met("noeuds", 0, "osd", v=["serial:SYS1A"]), "plusieurs usages"),
             (4, met("ceph", "version", v="reef"), "indisponible"),
             (4, met("noeuds", 2, "osd", v=[]), "3 copies"),
             (4, met("reseau", "second_pont", v=False), "vmbr1 non défini"),
-            (4, met("nomenclature", "modele", v="{truc}"), "nomenclature"),
+            (4, met("nomenclature", "modele", v="{truc}"), "naming.template"),
             (4, met("stockages", 0, "cible", v="disque1"), "iqn."),
             (4, met("stockages", 1, "id", v="san1"), "en double"),
         ]:
@@ -165,9 +198,9 @@ class Reponse(Cas):
     def test_controle_du_materiel(self):
         p = exemple(2)
         n = p["noeuds"][0]
-        n["disques"] = ["serie:AAA", "serie:ZZZ"]
+        n["disques"] = ["serial:AAA", "serial:ZZZ"]
         A = materiel.controler(p, n, inventaire())
-        self.assertEqual([m for x, m in A if x == "erreur"], ["pve01 : disque serie:ZZZ absent de l'inventaire"])
+        self.assertEqual([m for x, m in A if x == "erreur"], ["pve01 : disque serial:ZZZ absent de l'inventaire"])
 
     def test_adresses_vlan(self):
         p = exemple(4)
@@ -210,7 +243,7 @@ class OutilOfficiel(Cas):
 
     def test_modele_abonnement_et_carte_par_nom(self):
         p = exemple(1)
-        p["noeuds"][0].update(disques=["modele:Samsung*"], abonnement="pve2c-0123456789", cartes=["eno1"])
+        p["noeuds"][0].update(disques=["model:Samsung*"], abonnement="pve2c-0123456789", cartes=["eno1"])
         self.accepte(p)
 
     def test_agregations_claviers(self):

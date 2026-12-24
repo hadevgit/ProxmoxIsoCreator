@@ -4,7 +4,7 @@ import ipaddress
 import os
 import re
 
-from . import tomlio
+from . import noms, tomlio
 from .tomlio import Erreur
 from .versions import DEFAUT
 
@@ -61,13 +61,13 @@ def completer(d):
         if k not in p:
             raise Erreur(f"section inconnue dans le projet : « {k} »")
         if type(v) is not type(p[k]):
-            raise Erreur(f"section « {k} » : mauvais type")
+            raise Erreur(f"section « {noms.fichier(k)} » : mauvais type")
         if isinstance(v, dict):
             for c, x in v.items():
                 if c not in p[k]:
-                    raise Erreur(f"clé inconnue : « {k}.{c} »")
+                    raise Erreur(f"clé inconnue : « {noms.fichier(k)}.{noms.fichier(k, c)} »")
                 if type(x) is not type(p[k][c]):
-                    raise Erreur(f"« {k}.{c} » : type {type(p[k][c]).__name__} attendu")
+                    raise Erreur(f"« {noms.fichier(k)}.{noms.fichier(k, c)} » : type {type(p[k][c]).__name__} attendu")
             p[k].update(v)
         else:
             p[k] = v
@@ -77,7 +77,7 @@ def completer(d):
             if c not in NOEUD:
                 raise Erreur(f"clé inconnue pour un nœud : « {c} »")
             if type(x) is not type(NOEUD[c]):
-                raise Erreur(f"nœud {n.get('nom', '?')}, « {c} » : type {type(NOEUD[c]).__name__} attendu")
+                raise Erreur(f"nœud {n.get('nom', '?')}, « {noms.fichier('noeuds', c)} » : type {type(NOEUD[c]).__name__} attendu")
         n = noeud(**n)
         for c in ("cartes", "cartes2"):
             n[c] = [x.lower().replace("-", ":") if MAC.fullmatch(x.lower().replace("-", ":")) else x for x in n[c]]
@@ -87,16 +87,16 @@ def completer(d):
 
 
 def charger(fichier):
-    return completer(tomlio.charger(fichier))
+    return completer(noms.depuis_fichier(tomlio.charger(fichier)))
 
 
 def enregistrer(p, fichier):
     tete = "# Projet Proxmox ISO Builder. Contient l'empreinte du mot de passe root : ne pas partager.\n"
-    tomlio.ecrire_fichier(fichier, tete + tomlio.ecrire(p))
+    tomlio.ecrire_fichier(fichier, tete + tomlio.ecrire(noms.vers_fichier(p)))
 
 
 def dossier_projets():
-    return os.environ.get("PIB_PROJETS") or os.path.expanduser("~/proxmox-iso-builder")
+    return os.environ.get("PIB_PROJECTS") or os.path.expanduser("~/proxmox-iso-builder")
 
 
 def chemin_projet(nom):
@@ -105,7 +105,10 @@ def chemin_projet(nom):
         return os.path.abspath(nom)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", nom):
         raise Erreur("nom de projet : lettres, chiffres, « - » et « _ » seulement")
-    return os.path.join(dossier_projets(), nom, "projet.toml")
+    d = os.path.join(dossier_projets(), nom)
+    # avant la version 1.2, le fichier s'appelait projet.toml
+    ancien = not os.path.exists(os.path.join(d, "project.toml")) and os.path.exists(os.path.join(d, "projet.toml"))
+    return os.path.join(d, "projet.toml" if ancien else "project.toml")
 
 
 def nom_vlan(p, v):
@@ -114,7 +117,7 @@ def nom_vlan(p, v):
     try:
         n = p["nomenclature"]["modele"].format(site=p["projet"]["site"], role=v["role"].upper(), id=v["id"])
     except (KeyError, IndexError, ValueError):
-        raise Erreur("nomenclature.modele : seuls {site}, {role} et {id} sont utilisables")
+        raise Erreur("naming.template : seuls {site}, {role} et {id} sont utilisables")
     return n
 
 

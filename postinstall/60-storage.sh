@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stockages en réseau (NFS, CIFS, iSCSI, SAN). Une fois par cluster, sur le premier nœud.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 if [ "$ISCSI" = 1 ] && ! simule; then systemctl is-active --quiet iscsid.socket iscsid || x systemctl enable --now iscsid; fi
 premier || exit 0
 [ "$NB_STOCKAGES" -gt 0 ] || { info "aucun stockage en réseau"; exit 0; }
@@ -30,7 +30,7 @@ for l in "${ISCSI_LVM[@]}"; do
   [ -b "$lun" ] || erreur "$lun n'est pas un disque"
   code=0; contenu=$(blkid -p "$lun") || code=$?      # 2 = aucune signature trouvée
   [ $code = 2 ] || erreur "le LUN ${luns[0]} n'est pas vide (${contenu:-lecture impossible}). Vérifiez son contenu et videz-le vous-même si vous êtes sûr"
-  if [ "${CONFIRME_EFFACEMENT:-}" != "$NOEUD" ]; then
+  if [ "${CONFIRM_WIPE:-}" != "$NOEUD" ]; then
     [ -t 0 ] || erreur "confirmation nécessaire pour écrire sur le LUN ${luns[0]}"
     read -rp "Le LUN ${luns[0]} va recevoir un groupe LVM. Tapez $NOEUD pour confirmer : " rep; [ "$rep" = "$NOEUD" ] || erreur "abandon"
   fi

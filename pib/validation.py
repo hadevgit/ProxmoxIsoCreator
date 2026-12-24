@@ -3,6 +3,7 @@ import ipaddress
 import re
 
 from . import modele, versions
+from .noms import fichier as nom_fichier
 from .tomlio import Erreur
 
 CLAVIERS = "de de-ch dk en-gb en-us es fi fr fr-be fr-ca fr-ch hu is it jp lt mk nl no pl pt pt-br se si tr".split()
@@ -73,7 +74,7 @@ def valider(p):
 
     # --- général
     if P["type"] not in ("autonome", "cluster"):
-        err("projet.type : « autonome » ou « cluster »")
+        err("project.type : « standalone » ou « cluster »")
     if not domaine_ok(P["domaine"]):
         err(f"nom de domaine invalide : « {P['domaine']} »")
     if S["clavier"] not in CLAVIERS:
@@ -92,9 +93,9 @@ def valider(p):
     if not S["cles_ssh"]:
         avis("aucune clé SSH : la post-installation demandera le mot de passe root de chaque nœud")
     if S["fin"] not in ("reboot", "power-off"):
-        err("systeme.fin : « reboot » ou « power-off »")
+        err("system.when_done : « reboot » ou « power-off »")
     if S["depot"] not in ("no-subscription", "enterprise"):
-        err("systeme.depot : « no-subscription » ou « enterprise »")
+        err("system.repository : « no-subscription » ou « enterprise »")
     if S["depot"] == "no-subscription":
         avis("dépôt sans abonnement : Proxmox le déconseille pour la production")
 
@@ -111,7 +112,7 @@ def valider(p):
         err(f"adresse MAC en double : {x}")
     fixe = R["mode"] == "fixe"
     if R["mode"] not in ("fixe", "dhcp"):
-        err("reseau.mode : « fixe » ou « dhcp »")
+        err("network.mode : « static » ou « dhcp »")
     if cluster and not fixe:
         err("un cluster exige des adresses IP fixes (Corosync et les certificats en dépendent)")
     if fixe:
@@ -122,9 +123,9 @@ def valider(p):
         if not R["dns"] or not all(ip_ok(x) for x in R["dns"]) or len(R["dns"]) > 3:
             err("DNS : une à trois adresses IP")
     if R["agregation"] not in AGREGATIONS or R["second_agregation"] not in AGREGATIONS:
-        err("mode d'agrégation inconnu ; valeurs : " + ", ".join(AGREGATIONS))
+        err("mode d'agrégation inconnu ; valeurs : " + ", ".join(["none"] + AGREGATIONS[1:]))
     if R["hachage"] not in HACHAGES:
-        err("reseau.hachage : " + ", ".join(HACHAGES))
+        err("network.hash_policy : " + ", ".join(HACHAGES))
     for m in (R["agregation"], R["second_agregation"]):
         if m in ("balance-tlb", "balance-alb"):
             avis(f"agrégation {m} déconseillée par Proxmox sous un pont utilisé par des VM")
@@ -142,13 +143,13 @@ def valider(p):
 
     fs = D["fs"]
     if fs not in RAID:
-        err("disques.fs : " + ", ".join(RAID))
+        err("disks.fs : " + ", ".join(RAID))
     elif D["raid"] not in RAID[fs]:
         err(f"RAID « {D['raid']} » impossible en {fs} ; valeurs : " + (", ".join(RAID[fs]) if fs in COMPRESSION else "aucun"))
     if fs in COMPRESSION and D["compress"] not in COMPRESSION[fs]:
         err(f"compression {fs} : " + ", ".join(COMPRESSION[fs]))
     if fs == "zfs" and not 9 <= D["ashift"] <= 16:
-        err("disques.ashift : entre 9 et 16 (12 en général)")
+        err("disks.ashift : entre 9 et 16 (12 en général)")
     if fs == "zfs" and D["raid"].startswith("raidz"):
         avis("RAIDZ : bon pour la capacité, lent pour des VM ; Proxmox conseille RAID1 ou RAID10 dans ce cas")
     if fs == "btrfs":
@@ -188,7 +189,7 @@ def valider(p):
         # disques
         if not n["disques"]:
             err(f"{t} : aucun disque système choisi")
-        genres = {d.split(":")[0] if d.startswith(("serie:", "modele:")) else "nom" for d in n["disques"]}
+        genres = {d.split(":")[0] if d.startswith(("serial:", "model:")) else "nom" for d in n["disques"]}
         if len(genres) > 1:
             err(f"{t} : disques système : ne mélangez pas noms, numéros de série et modèle")
         if genres == {"nom"}:
@@ -214,8 +215,8 @@ def valider(p):
         for x in _doublons(noms):
             err(f"{t} : le disque {x} a plusieurs usages")
         for u, d in roles[len(n["disques"]):]:
-            if not re.fullmatch(r"serie:[^\s|'\"]+|[a-z]+[a-z0-9]*", d):
-                err(f"{t} : disque {u} invalide « {d} » (nom, ou serie:NUMERO)")
+            if not re.fullmatch(r"serial:[^\s|'\"]+|[a-z]+[a-z0-9]*", d):
+                err(f"{t} : disque {u} invalide « {d} » (nom, ou serial:NUMERO)")
         if genres == {"modele"} and (n["donnees"] or n["osd"]):
             avis(f"{t} : tout disque du modèle choisi sera pris par le système ; vérifiez qu'aucun disque de données n'a ce modèle")
         if n["abonnement"] and not re.fullmatch(r"pve\d+[a-z]-[0-9a-f]{10}", n["abonnement"]):
@@ -238,7 +239,7 @@ def valider(p):
         elif v["id"] and not 2 <= v["id"] <= 4094:
             err(f"{t} : numéro entre 2 et 4094")
         if v["role"] == "admin" and v["id"] != va:
-            err(f"{t} : rôle administration, mais reseau.vlan_admin vaut {va}")
+            err(f"{t} : rôle administration, mais network.admin_vlan vaut {va}")
         if v["role"] != "admin" and va and v["id"] == va:
             err(f"{t} : déjà utilisé pour l'administration")
         try:
@@ -308,7 +309,7 @@ def valider(p):
             err("Ceph : demande un cluster (3 nœuds ou plus)")
     noms = [n["nom"] for n in N]
     if p["ha"]["politique"] not in ("freeze", "failover", "conditional", "migrate"):
-        err("ha.politique : freeze, failover, conditional ou migrate")
+        err("ha.policy : freeze, failover, conditional ou migrate")
     if p["ha_ressources"] and len(N) + bool(p["cluster"]["qdevice"]) < 3:
         err("haute disponibilité : au moins 3 votes nécessaires (3 nœuds, ou 2 nœuds et un QDevice)")
     for h in p["ha_ressources"]:
@@ -331,7 +332,7 @@ def valider(p):
     # --- données locales et Ceph
     X = p["donnees"]
     if X["type"] not in ("aucun", "zfs", "lvmthin", "ext4", "xfs"):
-        err("donnees.type : aucun, zfs, lvmthin, ext4 ou xfs")
+        err("data.type : none, zfs, lvmthin, ext4 ou xfs")
     elif X["type"] != "aucun":
         if not IDENT.fullmatch(X["nom"]) or X["nom"] in ("local", "local-lvm", "local-zfs", "rpool", "pve"):
             err(f"nom du stockage de données invalide ou réservé : « {X['nom']} »")
@@ -342,14 +343,14 @@ def valider(p):
             if X["type"] == "zfs":
                 mini = RAID_DONNEES.get(X["raid"])
                 if mini is None:
-                    err("donnees.raid : " + ", ".join(RAID_DONNEES))
+                    err("data.raid : " + ", ".join(RAID_DONNEES))
                     break
                 if nb and (nb < mini or (X["raid"] == "single" and nb > 1) or (X["raid"] == "raid10" and nb % 2)):
                     err(f"{n['nom']} : ZFS {X['raid']} impossible avec {nb} disque(s) de données")
             elif nb > 1:
                 err(f"{n['nom']} : un seul disque de données possible en {X['type']} ; choisissez ZFS pour un RAID")
     elif any(n["donnees"] for n in N):
-        err("des disques de données sont choisis, mais donnees.type vaut « aucun »")
+        err("des disques de données sont choisis, mais data.type vaut « none »")
     if C["actif"]:
         if len(N) < 3:
             err("Ceph : au moins 3 nœuds (documentation Proxmox)")
@@ -390,7 +391,7 @@ def valider(p):
             err(f"{t} : champ inconnu " + ", ".join(sorted(set(s) - CHAMPS_STOCKAGE)))
         for c in STOCKAGES[s["type"]]:
             if not str(s.get(c, "")).strip():
-                err(f"{t} : « {c} » manquant")
+                err(f"{t} : « {nom_fichier('stockages', c)} » manquant")
         if s["type"] == "nfs" and not s.get("export", "/").startswith("/"):
             err(f"{t} : l'export NFS commence par « / »")
         if s["type"] == "iscsi" and not re.match(r"(iqn|eui|naa)\.", s.get("cible", "iqn.")):
@@ -401,7 +402,7 @@ def valider(p):
     if B["actif"]:
         for c in ("serveur", "datastore", "utilisateur"):
             if not B[c]:
-                err(f"Proxmox Backup Server : « {c} » manquant")
+                err(f"Proxmox Backup Server : « {nom_fichier('sauvegarde', c)} » manquant")
         if not IDENT.fullmatch(B["id"]):
             err("Proxmox Backup Server : identifiant invalide")
         if B["utilisateur"] and not re.fullmatch(r"[^\s@!]+@[a-zA-Z0-9_.-]+(![\w.-]+)?", B["utilisateur"]):
@@ -411,7 +412,7 @@ def valider(p):
         if not B["empreinte"]:
             avis("Proxmox Backup Server : sans empreinte, seul un certificat reconnu sera accepté")
         if not re.fullmatch(r"(keep-(all|last|hourly|daily|weekly|monthly|yearly)=\d+,?)+", B["conservation"]):
-            err("sauvegarde.conservation : de la forme keep-daily=7,keep-weekly=4")
+            err("backup.retention : de la forme keep-daily=7,keep-weekly=4")
     return A
 
 

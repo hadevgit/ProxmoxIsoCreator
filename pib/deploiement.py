@@ -21,27 +21,27 @@ from .tomlio import Erreur
 DISTANT = "/root/proxmox-iso-builder"
 # (identifiant, libellé, script et argument, terminal nécessaire). Une étape passe sur tous les nœuds avant la suivante.
 ETAPES = [
-    ("verification", "Contrôles", "00-verification.sh", False),
-    ("depots", "Dépôts et mises à jour", "10-depots.sh", False),
-    ("reseau", "Réseau et VLAN", "20-reseau.sh", False),
-    ("cluster", "Cluster", "30-cluster.sh rejoindre", False),
+    ("check", "Contrôles", "00-check.sh", False),
+    ("repos", "Dépôts et mises à jour", "10-repos.sh", False),
+    ("network", "Réseau et VLAN", "20-network.sh", False),
+    ("cluster", "Cluster", "30-cluster.sh join", False),
     ("cluster-options", "Options du cluster", "30-cluster.sh options", False),
-    ("qdevice-paquet", "QDevice : paquets", "30-cluster.sh qdevice-paquet", False),
+    ("qdevice-package", "QDevice : paquets", "30-cluster.sh qdevice-package", False),
     ("qdevice", "QDevice", "30-cluster.sh qdevice", True),
-    ("donnees", "Disques de données", "40-donnees.sh", False),
-    ("ceph-installer", "Ceph : installation", "50-ceph.sh installer", False),
+    ("data", "Disques de données", "40-data.sh", False),
+    ("ceph-install", "Ceph : installation", "50-ceph.sh install", False),
     ("ceph-init", "Ceph : configuration", "50-ceph.sh init", False),
     ("ceph-mon", "Ceph : moniteurs", "50-ceph.sh mon", False),
     ("ceph-mgr", "Ceph : gestionnaires", "50-ceph.sh mgr", False),
     ("ceph-osd", "Ceph : disques (OSD)", "50-ceph.sh osd", False),
     ("ceph-pool", "Ceph : pools et CephFS", "50-ceph.sh pool", False),
-    ("stockages", "Stockages en réseau", "60-stockages.sh", False),
-    ("vlans-vm", "VLAN des machines virtuelles", "70-vlans-vm.sh", False),
-    ("sauvegarde", "Sauvegardes", "80-sauvegarde.sh", False),
+    ("storage", "Stockages en réseau", "60-storage.sh", False),
+    ("vm-vlans", "VLAN des machines virtuelles", "70-vm-vlans.sh", False),
+    ("backup", "Sauvegardes", "80-backup.sh", False),
     ("ha", "Haute disponibilité et réplication", "90-ha.sh", False),
-    ("etat", "État final", "99-etat.sh", False),
+    ("status", "État final", "99-status.sh", False),
 ]
-TOUJOURS = {"verification", "ha", "etat"}      # relancées à chaque fois, même déjà réussies
+TOUJOURS = {"check", "ha", "status"}      # relancées à chaque fois, même déjà réussies
 
 
 def etapes_utiles(p):
@@ -51,17 +51,17 @@ def etapes_utiles(p):
     if not cluster:
         non |= {"cluster", "cluster-options", "ha"}
     if not cluster or not p["cluster"]["qdevice"]:
-        non |= {"qdevice", "qdevice-paquet"}
+        non |= {"qdevice", "qdevice-package"}
     if p["donnees"]["type"] == "aucun":
-        non.add("donnees")
+        non.add("data")
     if not p["ceph"]["actif"]:
         non |= {e[0] for e in ETAPES if e[0].startswith("ceph-")}
     if not p["stockages"]:
-        non.add("stockages")
+        non.add("storage")
     if not any(v["role"] == "vm" for v in p["vlans"]):
-        non.add("vlans-vm")
+        non.add("vm-vlans")
     if not p["sauvegarde"]["actif"]:
-        non.add("sauvegarde")
+        non.add("backup")
     if not p["ha_ressources"] and not p["replications"]:
         non.add("ha")
     return [e for e in ETAPES if e[0] not in non]
@@ -90,7 +90,7 @@ def _stockage(s):
 
 
 def configuration(p, n):
-    """Texte de noeud.conf : variables Bash, toutes les valeurs protégées par shlex."""
+    """Texte de node.conf : variables Bash, toutes les valeurs protégées par shlex."""
     P, R, C, B, X = (p[k] for k in ("projet", "reseau", "ceph", "sauvegarde", "donnees"))
     cluster = P["type"] == "cluster"
     maj = versions.majeure(P["version_pve"])
@@ -150,7 +150,7 @@ def preparer(p, fichier):
         d = os.path.join(base, n["nom"])
         shutil.rmtree(d, ignore_errors=True)
         shutil.copytree(os.path.join(RACINE, "postinstall"), d)
-        tomlio.ecrire_fichier(os.path.join(d, "noeud.conf"), configuration(p, n))
+        tomlio.ecrire_fichier(os.path.join(d, "node.conf"), configuration(p, n))
         dossiers[n["nom"]] = d
     return dossiers
 
@@ -198,13 +198,25 @@ class SSH:
         return pr.wait()
 
 
-def simuler(p, fichier):
+def choisir_etapes(p, seulement=None):
+    """Étapes utiles au projet, ou seulement celles demandées."""
+    E = etapes_utiles(p)
+    if not seulement:
+        return E
+    inconnues = set(seulement) - {e[0] for e in ETAPES}
+    if inconnues:
+        raise Erreur(f"étape inconnue : {', '.join(sorted(inconnues))} ; valeurs : " + ", ".join(e[0] for e in ETAPES))
+    return [e for e in E if e[0] in seulement]
+
+
+def simuler(p, fichier, seulement=None):
     """Affiche toutes les commandes, dans l'ordre réel, sans se connecter à quoi que ce soit."""
+    E = choisir_etapes(p, seulement)
     D = preparer(p, fichier)
-    for cle, lib, script, _ in etapes_utiles(p):
+    for cle, lib, script, _ in E:
         journal(f"\n== {lib}")
         for n in p["noeuds"]:
-            r = subprocess.run(["bash", *script.split()], cwd=D[n["nom"]], env={**os.environ, "SIMULATION": "1"}, stdout=subprocess.PIPE,
+            r = subprocess.run(["bash", *script.split()], cwd=D[n["nom"]], env={**os.environ, "DRY_RUN": "1"}, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
             for l in r.stdout.splitlines():
                 journal(l)
@@ -229,12 +241,8 @@ def deployer(p, fichier, confirme, seulement=None, refaire=False, cle=None, noeu
     N = [n for n in p["noeuds"] if not noeuds or n["nom"] in noeuds]
     if any(not n["ip"] for n in N):
         raise Erreur("post-installation : indiquez l'adresse IP de chaque nœud dans le projet (DHCP : l'adresse attribuée)")
-    E = etapes_utiles(p)
+    E = choisir_etapes(p, seulement)
     if seulement:
-        inconnues = set(seulement) - {e[0] for e in ETAPES}
-        if inconnues:
-            raise Erreur(f"étape inconnue : {', '.join(inconnues)} ; valeurs : " + ", ".join(e[0] for e in ETAPES))
-        E = [e for e in E if e[0] in seulement]
         refaire = True       # demandée explicitement : on la rejoue
     D = preparer(p, fichier)
     # l'état dépend de la configuration : un projet modifié rejoue les étapes (elles sont toutes réexécutables)
@@ -246,9 +254,9 @@ def deployer(p, fichier, confirme, seulement=None, refaire=False, cle=None, noeu
         etat = {}
     empreinte = {}
     for n in N:
-        with open(os.path.join(D[n["nom"]], "noeud.conf"), "rb") as f:
+        with open(os.path.join(D[n["nom"]], "node.conf"), "rb") as f:
             empreinte[n["nom"]] = hashlib.sha256(f.read()).hexdigest()[:16]
-    secrets = _secrets(p) if any(e[0] in ("stockages", "sauvegarde") for e in E) else {}
+    secrets = _secrets(p) if any(e[0] in ("storage", "backup") for e in E) else {}
     ssh = SSH(fichier, cle)
     try:
         for n in N:
@@ -269,8 +277,8 @@ def deployer(p, fichier, confirme, seulement=None, refaire=False, cle=None, noeu
                     journal(f"== {lib} : {n['nom']} déjà fait")
                     continue
                 journal(f"== {lib} : {n['nom']}")
-                env = f"export CONFIRME_EFFACEMENT={shlex.quote(n['nom'])}\n" if n["nom"] in confirme else ""
-                env += "".join(f"export {a}={shlex.quote(b)}\n" for a, b in secrets.items()) if cle_e in ("stockages", "sauvegarde") else ""
+                env = f"export CONFIRM_WIPE={shlex.quote(n['nom'])}\n" if n["nom"] in confirme else ""
+                env += "".join(f"export {a}={shlex.quote(b)}\n" for a, b in secrets.items()) if cle_e in ("storage", "backup") else ""
                 c = f"bash {DISTANT}/{script}"
                 for essai in range(2):
                     code = ssh.suivre(ip(n), c, None, True) if tty else ssh.suivre(ip(n), "bash -s", env + f"exec {c} </dev/null\n", False)

@@ -1,0 +1,53 @@
+# Exemple. Copiez-le dans ~/proxmox-iso-builder/<nom>/project.toml, puis « pib setup <nom> » pour définir
+# le mot de passe root (vide exprès ici) et la clé SSH, et adapter le reste.
+# Deux nœuds avec QDevice, réplication ZFS entre eux et haute disponibilité (sans stockage partagé).
+[project]
+name = "duo"
+type = "cluster"
+pve_version = "9.3-1"
+domain = "duo.lan"
+
+[system]
+email = "admin@example.com"
+
+[network]
+gateway = "192.168.20.1"
+dns = ["192.168.20.1"]
+bond = "active-backup"
+
+[disks]
+fs = "zfs"
+raid = "raid1"
+
+[[nodes]]
+name = "pve01"
+ip = "192.168.20.11/24"
+nics = ["bc:24:11:00:01:01", "bc:24:11:00:01:02"]
+disks = ["sda", "sdb"]
+
+[[nodes]]
+name = "pve02"
+ip = "192.168.20.12/24"
+nics = ["bc:24:11:00:02:01", "bc:24:11:00:02:02"]
+disks = ["sda", "sdb"]
+
+[[vlans]]
+id = 20
+role = "cluster"
+network = "10.10.20.0/24"
+
+[cluster]
+name = "duo"
+qdevice = "192.168.20.5"
+
+[ha]
+policy = "migrate"
+
+[[ha_resources]]
+resource = "vm:100"
+nodes = ["pve01"]
+
+[[replications]]
+id = 100
+target = "pve02"
+schedule = "*/15"

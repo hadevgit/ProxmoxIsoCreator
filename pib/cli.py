@@ -55,7 +55,7 @@ def confirmer(noeuds, quoi, deja, detail):
         return
     print(f"\n{'!' * 70}\n{quoi}\n" + "\n".join(f"  {n['nom']} : {detail(n)}" for n in noeuds) + f"\n{'!' * 70}")
     if not sys.stdin.isatty():
-        raise Erreur("confirmation nécessaire : ajoutez " + " ".join(f"--confirme-effacement {n['nom']}" for n in reste))
+        raise Erreur("confirmation nécessaire : ajoutez " + " ".join(f"--confirm-wipe {n['nom']}" for n in reste))
     for n in reste:
         if input(f"Tapez {n['nom']} pour confirmer : ").strip() != n["nom"]:
             raise Erreur("abandon, rien n'a été fait")
@@ -114,7 +114,7 @@ def mode_recreer(p, fichier, version=None, noms=None, source=None, confirme=()):
 def mode_multi(p, fichier, adresse, port=8443, source=None, confirme=(), servir=True, vlan=0):
     """Une ISO commune et un serveur HTTPS qui donne à chaque machine sa configuration."""
     if not validation.ip_ok(adresse or ""):
-        raise Erreur("indiquez l'adresse IP de ce poste, joignable par les serveurs (--adresse)")
+        raise Erreur("indiquez l'adresse IP de ce poste, joignable par les serveurs (--address)")
     J.ouvrir(fichier, "multi-serveur")
     A = controler(p, fichier)
     confirmer(p["noeuds"], "Tout serveur de cette liste démarré sur l'ISO commune EFFACE SES DISQUES SYSTÈME :", confirme, lambda n: " ".join(n["disques"]))
@@ -147,9 +147,9 @@ def mode_post(p, fichier, confirme=(), simulation=False, etapes=None, refaire=Fa
     J.ouvrir(fichier, "post-installation")
     controler(p, fichier)
     if simulation:
-        return deploiement.simuler(p, fichier)
+        return deploiement.simuler(p, fichier, etapes)
     N = [n for n in noeuds_choisis(p, noms) if deploiement.destructif(p, n)]
-    if N and (not etapes or {"donnees", "ceph-osd"} & set(etapes)):
+    if N and (not etapes or {"data", "ceph-osd"} & set(etapes)):
         confirmer(N, "Les disques suivants seront utilisés pour les données et Ceph (refusés s'ils ne sont pas vides) :", confirme,
                   lambda n: " ".join(deploiement.destructif(p, n)))
         confirme = [n["nom"] for n in N]
@@ -163,7 +163,7 @@ def mode_post(p, fichier, confirme=(), simulation=False, etapes=None, refaire=Fa
 
 def _projets():
     d = modele.dossier_projets()
-    return sorted(x for x in (os.listdir(d) if os.path.isdir(d) else []) if os.path.isfile(os.path.join(d, x, "projet.toml")))
+    return sorted(x for x in (os.listdir(d) if os.path.isdir(d) else []) if os.path.isfile(modele.chemin_projet(x)))
 
 
 def _pause():
@@ -276,7 +276,7 @@ def menu(u):
                     return "ce projet existe déjà" if os.path.exists(modele.chemin_projet(x)) else None
                 except Erreur as e:
                     return str(e)
-            nom = u.saisie("Nouveau projet", "Nom du projet (ex. maison, prod-paris).", "", libre)
+            nom = u.saisie("Nouveau projet", "Nom du projet (ex. home, prod-paris).", "", libre)
             if nom and not nom.endswith(".toml"):
                 menu_projet(u, nom)
         else:
@@ -286,100 +286,100 @@ def menu(u):
 def principal(argv=None):
     a = argparse.ArgumentParser(prog="pib", description="Proxmox ISO Builder : ISO d'installation automatisée Proxmox VE. Sans argument : menus interactifs.")
     a.add_argument("--version", action="version", version=VERSION)
-    a.add_argument("--texte", action="store_true", help="questions en texte simple, sans fenêtres")
-    s = a.add_subparsers(dest="c", metavar="commande")
+    a.add_argument("--text", action="store_true", help="questions en texte simple, sans fenêtres")
+    s = a.add_subparsers(dest="c", metavar="command")
 
     def cmd(nom, aide, projet=True):
         x = s.add_parser(nom, help=aide, description=aide)
         if projet:
-            x.add_argument("projet", help="nom du projet, ou chemin d'un fichier .toml")
+            x.add_argument("project", help="nom du projet, ou chemin d'un fichier .toml")
         return x
-    eff = dict(action="append", default=[], metavar="NŒUD", help="confirme l'effacement des disques de ce nœud (répétable)")
-    cmd("assistant", "crée ou modifie un projet")
+    eff = dict(action="append", default=[], metavar="NODE", help="confirme l'effacement des disques de ce nœud (répétable)")
+    cmd("setup", "crée ou modifie un projet")
     cmd("test", "mode TEST : vérifie tout sans rien modifier")
     x = cmd("iso", "mode ISO : une ISO par serveur")
-    x.add_argument("--noeud", action="append", help="seulement ce nœud (répétable)")
+    x.add_argument("--node", action="append", help="seulement ce nœud (répétable)")
     x.add_argument("--source", help="ISO officielle déjà téléchargée (sa somme SHA-256 est vérifiée)")
-    x.add_argument("--confirme-effacement", **eff)
-    x = cmd("recreer", "refait les ISO avec les réponses enregistrées, sur la dernière version de Proxmox VE")
-    x.add_argument("--version", dest="version_pve", help="version voulue, ex. 9.3-1 (par défaut : la dernière publiée)")
-    x.add_argument("--noeud", action="append", help="seulement ce nœud (répétable)")
+    x.add_argument("--confirm-wipe", **eff)
+    x = cmd("recreate", "refait les ISO avec les réponses enregistrées, sur la dernière version de Proxmox VE")
+    x.add_argument("--version", dest="pve_version", help="version voulue, ex. 9.3-1 (par défaut : la dernière publiée)")
+    x.add_argument("--node", action="append", help="seulement ce nœud (répétable)")
     x.add_argument("--source", help="ISO officielle déjà téléchargée (sa somme SHA-256 est vérifiée)")
-    x.add_argument("--confirme-effacement", **eff)
+    x.add_argument("--confirm-wipe", **eff)
     x = cmd("multi", "mode MULTI-SERVEUR : une ISO commune et un serveur de réponses HTTPS")
-    x.add_argument("--adresse", required=True, help="adresse IP de ce poste, joignable par les serveurs")
+    x.add_argument("--address", required=True, help="adresse IP de ce poste, joignable par les serveurs")
     x.add_argument("--port", type=int, default=8443)
     x.add_argument("--vlan", type=int, default=0, help="VLAN étiqueté à utiliser pendant l'installation (ISO 9.3 ou plus)")
     x.add_argument("--source", help="ISO officielle déjà téléchargée")
-    x.add_argument("--iso-seulement", action="store_true", help="crée l'ISO sans démarrer le serveur")
-    x.add_argument("--confirme-effacement", **eff)
-    x = cmd("deployer", "mode POST-INSTALLATION : configure les serveurs installés, par SSH")
-    x.add_argument("--simulation", action="store_true", help="affiche les commandes sans se connecter")
-    x.add_argument("--etape", action="append", help="seulement cette étape, même déjà faite (répétable) : " + ", ".join(e[0] for e in deploiement.ETAPES))
-    x.add_argument("--noeud", action="append", help="seulement ce nœud (répétable)")
-    x.add_argument("--refaire", action="store_true", help="rejoue les étapes déjà réussies")
-    x.add_argument("--cle", help="clé SSH privée à utiliser")
-    x.add_argument("--confirme-effacement", **eff)
+    x.add_argument("--iso-only", action="store_true", help="crée l'ISO sans démarrer le serveur")
+    x.add_argument("--confirm-wipe", **eff)
+    x = cmd("deploy", "mode POST-INSTALLATION : configure les serveurs installés, par SSH")
+    x.add_argument("--dry-run", action="store_true", help="affiche les commandes sans se connecter")
+    x.add_argument("--step", action="append", help="seulement cette étape, même déjà faite (répétable) : " + ", ".join(e[0] for e in deploiement.ETAPES))
+    x.add_argument("--node", action="append", help="seulement ce nœud (répétable)")
+    x.add_argument("--redo", action="store_true", help="rejoue les étapes déjà réussies")
+    x.add_argument("--key", help="clé SSH privée à utiliser")
+    x.add_argument("--confirm-wipe", **eff)
     cmd("scripts", "écrit les scripts de post-installation, à copier soi-même sur les serveurs")
     x = cmd("vm", "essaie l'ISO d'un nœud dans une machine virtuelle QEMU")
-    x.add_argument("--noeud", help="obligatoire si le projet a plusieurs nœuds")
+    x.add_argument("--node", help="obligatoire si le projet a plusieurs nœuds")
     x.add_argument("--iso", help="ISO à essayer (par défaut, celle du projet)")
-    x.add_argument("--memoire", type=int, default=3072, help="en Mio")
-    x.add_argument("--port-ssh", type=int, default=2222)
-    x.add_argument("--port-web", type=int, default=8006)
-    x.add_argument("--sans-ecran", action="store_true")
-    cmd("rapport", "écrit le rapport technique")
-    x = cmd("materiel", "détecte disques et cartes réseau", False)
+    x.add_argument("--memory", type=int, default=3072, help="en Mio")
+    x.add_argument("--ssh-port", type=int, default=2222)
+    x.add_argument("--web-port", type=int, default=8006)
+    x.add_argument("--headless", action="store_true")
+    cmd("report", "écrit le rapport technique")
+    x = cmd("hardware", "détecte disques et cartes réseau", False)
     x.add_argument("--ssh", help="machine distante, ex. root@192.168.1.50 (par défaut : cette machine)")
     x.add_argument("--json", action="store_true", help="format à fournir à l'assistant")
-    x = cmd("telecharger", "télécharge et vérifie une ISO officielle", False)
-    x.add_argument("version_pve", nargs="?", default=modele.DEFAUT)
+    x = cmd("download", "télécharge et vérifie une ISO officielle", False)
+    x.add_argument("pve_version", nargs="?", default=modele.DEFAUT)
     cmd("versions", "liste les ISO Proxmox VE utilisables", False)
     o = a.parse_args(argv)
     try:
         if not o.c:
-            menu(interface.choisir(o.texte))
-        elif o.c == "materiel":
+            menu(interface.choisir(o.text))
+        elif o.c == "hardware":
             i = materiel.detecter(o.ssh)
             if o.json:
                 import json
                 print(json.dumps(i, indent=1, ensure_ascii=False))
             else:
                 print("\n".join(["Disques :"] + ["  " + materiel.libelle_disque(d) for d in i["disques"]] + ["Cartes réseau :"] + ["  " + materiel.libelle_carte(c) for c in i["cartes"]]))
-        elif o.c == "telecharger":
-            print(iso.obtenir(o.version_pve))
+        elif o.c == "download":
+            print(iso.obtenir(o.pve_version))
         elif o.c == "versions":
             print("\n".join(iso.versions_disponibles()))
         else:
-            f = modele.chemin_projet(o.projet)
-            if o.c == "assistant":
-                assister(interface.choisir(o.texte), f, o.projet)
+            f = modele.chemin_projet(o.project)
+            if o.c == "setup":
+                assister(interface.choisir(o.text), f, o.project)
                 return 0
             p = modele.charger(f)
             if o.c == "test":
                 mode_test(p, f)
             elif o.c == "iso":
-                mode_iso(p, f, o.noeud, o.source, o.confirme_effacement)
-            elif o.c == "recreer":
-                mode_recreer(p, f, o.version_pve, o.noeud, o.source, o.confirme_effacement)
+                mode_iso(p, f, o.node, o.source, o.confirm_wipe)
+            elif o.c == "recreate":
+                mode_recreer(p, f, o.pve_version, o.node, o.source, o.confirm_wipe)
             elif o.c == "multi":
-                mode_multi(p, f, o.adresse, o.port, o.source, o.confirme_effacement, not o.iso_seulement, o.vlan)
-            elif o.c == "deployer":
-                mode_post(p, f, o.confirme_effacement, o.simulation, o.etape, o.refaire, o.cle, o.noeud)
+                mode_multi(p, f, o.address, o.port, o.source, o.confirm_wipe, not o.iso_only, o.vlan)
+            elif o.c == "deploy":
+                mode_post(p, f, o.confirm_wipe, o.dry_run, o.step, o.redo, o.key, o.node)
             elif o.c == "scripts":
                 controler(p, f)
                 for n, d in deploiement.preparer(p, f).items():
                     print(f"{n} : {d}")
-            elif o.c == "rapport":
+            elif o.c == "report":
                 print(rapport.ecrire(p, f, validation.valider(p)))
             elif o.c == "vm":
-                if not o.noeud and len(p["noeuds"]) > 1:
-                    raise Erreur("précisez --noeud : " + ", ".join(n["nom"] for n in p["noeuds"]))
-                n = noeuds_choisis(p, [o.noeud or p["noeuds"][0]["nom"]])[0]
+                if not o.node and len(p["noeuds"]) > 1:
+                    raise Erreur("précisez --node : " + ", ".join(n["nom"] for n in p["noeuds"]))
+                n = noeuds_choisis(p, [o.node or p["noeuds"][0]["nom"]])[0]
                 i = o.iso or os.path.join(os.path.dirname(f), "iso", f"{n['nom']}-pve{p['projet']['version_pve']}-EFFACE-DISQUES.iso")
                 if not os.path.isfile(i):
                     raise Erreur(f"ISO introuvable : {i}")
-                vm.essayer(p, n, os.path.abspath(i), os.path.join(os.path.dirname(f), "vm", n["nom"]), o.port_ssh, o.port_web, o.memoire, not o.sans_ecran)
+                vm.essayer(p, n, os.path.abspath(i), os.path.join(os.path.dirname(f), "vm", n["nom"]), o.ssh_port, o.web_port, o.memory, not o.headless)
     except Erreur as e:
         journal(f"ERREUR : {e}", ecran=False)
         print(f"ERREUR : {e}", file=sys.stderr)

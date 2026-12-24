@@ -5,7 +5,7 @@
 Le poste qui crée l'ISO n'est en général pas le serveur à installer. Trois façons de donner le bon matériel à l'assistant :
 
 - **le serveur tourne déjà sous Linux** : choisissez « détecter par SSH » ;
-- **il est vide** : démarrez-le sur une clé Debian ou Ubuntu « live », copiez-y `outils/inventaire.sh`, lancez `sudo bash inventaire.sh > pve01.json`,
+- **il est vide** : démarrez-le sur une clé Debian ou Ubuntu « live », copiez-y `tools/inventory.sh`, lancez `sudo bash inventory.sh > pve01.json`,
   puis donnez ce fichier à l'assistant ;
 - **à la main** : adresse MAC (souvent sur une étiquette ou dans le BIOS) et nom des disques.
 
@@ -38,15 +38,15 @@ Elle est séparée de l'ISO. Chaque étape passe sur tous les nœuds avant la su
 
 | Étape | Rôle |
 |---|---|
-| `verification` | version, nom, disques, liaison entre les nœuds |
-| `depots` | dépôts Proxmox et mises à jour (`systeme.mises_a_jour = false` pour les éviter) |
-| `reseau` | DNS, vmbr1, VLAN ; l'ancienne configuration revient si la passerelle ne répond plus |
-| `cluster`, `cluster-options`, `qdevice-paquet`, `qdevice` | cluster, réseau de migration, QDevice |
-| `donnees` | stockage local sur les disques de données |
-| `ceph-installer` à `ceph-pool` | Ceph |
-| `stockages`, `vlans-vm`, `sauvegarde` | stockages en réseau, réseaux nommés pour les VM, PBS |
-| `ha` | haute disponibilité et réplication des VM **qui existent déjà** ; relancez `pib deployer maison --etape ha` après leur création |
-| `etat` | état final |
+| `check` | version, nom, disques, liaison entre les nœuds |
+| `repos` | dépôts Proxmox et mises à jour (`system.updates = false` pour les éviter) |
+| `network` | DNS, vmbr1, VLAN ; l'ancienne configuration revient si la passerelle ne répond plus |
+| `cluster`, `cluster-options`, `qdevice-package`, `qdevice` | cluster, réseau de migration, QDevice |
+| `data` | stockage local sur les disques de données |
+| `ceph-install` à `ceph-pool` | Ceph |
+| `storage`, `vm-vlans`, `backup` | stockages en réseau, réseaux nommés pour les VM, PBS |
+| `ha` | haute disponibilité et réplication des VM **qui existent déjà** ; relancez `pib deploy home --step ha` après leur création |
+| `status` | état final |
 
 **Disques.** Seuls les disques vides sont acceptés pour les données et Ceph. L'outil ne vide jamais un disque : il s'arrête et montre son contenu. La même règle vaut pour un LUN iSCSI.
 Le nom du nœud doit être retapé avant toute utilisation d'un disque.
@@ -55,12 +55,12 @@ Le nom du nœud doit être retapé avant toute utilisation d'un disque.
 
 **Mots de passe** des partages SMB et de PBS : demandés au lancement, jamais enregistrés dans le projet. Proxmox les garde ensuite dans `/etc/pve/priv`.
 
-**Rejouer une étape** : `pib deployer maison --etape reseau`. Une étape demandée ainsi est rejouée même si elle avait réussi.
+**Rejouer une étape** : `pib deploy home --step network`. Une étape demandée ainsi est rejouée même si elle avait réussi.
 
 **Nouveau noyau** : après les mises à jour, redémarrez les nœuds un par un.
 
-**Sans SSH depuis votre poste** : `pib scripts maison` prépare un dossier par nœud. Copiez-le sur le serveur et lancez les scripts dans l'ordre
-des numéros. `SIMULATION=1 bash 20-reseau.sh` montre les commandes sans les exécuter.
+**Sans SSH depuis votre poste** : `pib scripts home` prépare un dossier par nœud. Copiez-le sur le serveur et lancez les scripts dans l'ordre
+des numéros. `DRY_RUN=1 bash 20-network.sh` montre les commandes sans les exécuter.
 
 ## Dépannage
 

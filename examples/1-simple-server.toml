@@ -1,0 +1,21 @@
+# Exemple. Copiez-le dans ~/proxmox-iso-builder/<nom>/project.toml, puis « pib setup <nom> » pour définir
+# le mot de passe root (vide exprès ici) et la clé SSH, et adapter le reste.
+# Un serveur, un disque, une carte réseau.
+[project]
+name = "maison"
+type = "standalone"
+pve_version = "9.3-1"
+domain = "lan"
+
+[system]
+email = "admin@example.com"
+
+[network]
+gateway = "192.168.1.1"
+dns = ["192.168.1.1"]
+
+[[nodes]]
+name = "pve01"
+ip = "192.168.1.11/24"
+nics = ["*"]
+disks = ["sda"]

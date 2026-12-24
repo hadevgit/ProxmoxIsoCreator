@@ -1,6 +1,6 @@
 #!/bin/bash
 # Haute disponibilité et réplication ZFS des VM existantes. À relancer après la création des VM.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 [ -n "$CLUSTER" ] || { info "pas de cluster"; exit 0; }
 invite_existe() { simule || compgen -G "/etc/pve/nodes/*/*/$1.conf" >/dev/null; }
 if premier; then

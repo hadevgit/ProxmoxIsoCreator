@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stockage local des VM sur les disques de données (ZFS, LVM-thin ou dossier).
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 [ "$DONNEES_TYPE" != aucun ] && [ "${#DISQUES_DONNEES[@]}" -gt 0 ] || { info "pas de disque de données"; exit 0; }
 if ! simule; then
   case $DONNEES_TYPE in

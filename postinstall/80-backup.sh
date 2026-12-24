@@ -1,6 +1,6 @@
 #!/bin/bash
 # Proxmox Backup Server et tâche de sauvegarde planifiée.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 premier || exit 0
 [ -n "$PBS_ID" ] || { info "pas de sauvegarde demandée"; exit 0; }
 if stockage_existe "$PBS_ID"; then info "stockage $PBS_ID déjà présent"; else

@@ -19,7 +19,7 @@ cd proxmox-iso-builder && ./install.sh
 Sans droits `sudo`, tout s'installe dans votre dossier personnel :
 
 ```bash
-./install.sh --sans-sudo
+./install.sh --no-sudo
 ```
 
 `sudo` ne sert qu'à l'installation : créer une ISO n'en a jamais besoin. Pour écrire l'ISO sur une clé USB sans `sudo`, copiez-la sur un poste
@@ -47,13 +47,13 @@ Interface web ensuite : `https://adresse-du-serveur:8006`, utilisateur `root`.
 ## Refaire une ISO avec une version plus récente
 
 ```bash
-pib recreer maison
+pib recreate home
 ```
 
 Toutes vos réponses sont reprises, aucune question n'est reposée. L'outil cherche la dernière version publiée par Proxmox, la télécharge, la vérifie et
-refait les ISO. Pour une version précise : `pib recreer maison --version 9.3-1`. La même action est dans le menu du projet : **RECRÉER L'ISO**.
+refait les ISO. Pour une version précise : `pib recreate home --version 9.3-1`. La même action est dans le menu du projet : **RECRÉER L'ISO**.
 
-- Le nom de chaque serveur reste à retaper, car l'ISO efface ses disques (en script : `--confirme-effacement pve01`).
+- Le nom de chaque serveur reste à retaper, car l'ISO efface ses disques (en script : `--confirm-wipe pve01`).
 - Les anciennes ISO sont conservées. En cas d'échec, le projet garde sa version précédente.
 - Cela sert à **installer** un serveur. Pour mettre à jour un serveur déjà installé, passez par son interface web.
 - Avant une nouvelle version, relancez `./install.sh` : il met à jour l'outil officiel.
@@ -76,23 +76,23 @@ refait les ISO. Pour une version précise : `pib recreer maison --version 9.3-1`
 
 | Commande | Effet |
 |---|---|
-| `pib test maison` | mode TEST |
-| `pib iso maison` | mode ISO, une par serveur (`--noeud pve01` pour une seule) |
-| `pib recreer maison` | refait les ISO, mêmes réponses, dernière version de Proxmox |
-| `pib multi maison --adresse 192.168.1.5` | mode MULTI-SERVEUR : une seule ISO, chaque serveur est reconnu à son adresse MAC |
-| `pib deployer maison --simulation` | affiche la post-installation sans l'exécuter |
-| `pib deployer maison` | mode POST-INSTALLATION |
-| `pib vm maison --noeud pve01` | essaie l'ISO dans une machine virtuelle, sur des disques virtuels |
-| `pib materiel` ou `pib materiel --ssh root@IP` | liste disques et cartes réseau |
-| `pib rapport maison` | rapport technique |
+| `pib test home` | mode TEST |
+| `pib iso home` | mode ISO, une par serveur (`--node pve01` pour une seule) |
+| `pib recreate home` | refait les ISO, mêmes réponses, dernière version de Proxmox |
+| `pib multi home --address 192.168.1.5` | mode MULTI-SERVEUR : une seule ISO, chaque serveur est reconnu à son adresse MAC |
+| `pib deploy home --dry-run` | affiche la post-installation sans l'exécuter |
+| `pib deploy home` | mode POST-INSTALLATION |
+| `pib vm home --node pve01` | essaie l'ISO dans une machine virtuelle, sur des disques virtuels |
+| `pib hardware` ou `pib hardware --ssh root@IP` | liste disques et cartes réseau |
+| `pib report home` | rapport technique |
 
 Les projets sont dans `~/proxmox-iso-builder/<nom>/`, les ISO officielles dans `~/.cache/proxmox-iso-builder/`.
 
 ## Documentation
 
 - [Guide](docs/guide.md) : connaître son matériel, multi-serveur, post-installation, dépannage
-- [Format du projet](docs/format-projet.md) : toutes les clés de `projet.toml`
+- [Format du projet](docs/format-projet.md) : toutes les clés de `project.toml`
 - [Limites et vérifications](docs/verifications.md) : ce qui a été testé, ce qui ne l'a pas été
-- [Exemples](exemples/)
+- [Exemples](examples/)
 
-Tests : `tests/lancer.sh`. Désinstallation : `./desinstaller.sh`.
+Tests : `tests/run.sh`. Désinstallation : `./uninstall.sh`.

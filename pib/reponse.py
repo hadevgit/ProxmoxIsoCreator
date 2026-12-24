@@ -78,13 +78,13 @@ def construire(p, n, inventaire=None):
 
     disk = {"filesystem": D["fs"]}
     choix = n["disques"]
-    if choix[0].startswith("serie:"):
-        disk["filter"] = filtre_series([x[6:] for x in choix], inventaire)
+    if choix[0].startswith("serial:"):
+        disk["filter"] = filtre_series([x[7:] for x in choix], inventaire)
         disk["filter-match"] = "any"
-    elif choix[0].startswith("modele:"):
+    elif choix[0].startswith("model:"):
         if len(choix) > 1:
             raise Erreur(f"{n['nom']} : un seul modèle de disque possible")
-        disk["filter"] = {"ID_MODEL": choix[0][7:]}
+        disk["filter"] = {"ID_MODEL": choix[0][6:]}
     else:
         disk["disk-list"] = choix
     o = {}

@@ -7,7 +7,7 @@ from . import modele, tomlio
 from .tomlio import Erreur
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPT = os.path.join(RACINE, "outils", "inventaire.sh")
+SCRIPT = os.path.join(RACINE, "tools", "inventory.sh")
 
 
 def analyser(texte):
@@ -23,7 +23,7 @@ def analyser(texte):
 
 
 def detecter(ssh=None):
-    """Exécute outils/inventaire.sh ici ou sur « utilisateur@machine » (lecture seule)."""
+    """Exécute tools/inventory.sh ici ou sur « utilisateur@machine » (lecture seule)."""
     if ssh is None:
         r = subprocess.run(["bash", SCRIPT], capture_output=True, text=True)
     else:
@@ -76,8 +76,8 @@ def libelle_carte(c):
 
 
 def trouver(inv, ref):
-    """Disque de l'inventaire désigné par « sda » ou « serie:XXXX »."""
-    cle, v = ("serie", ref[6:]) if ref.startswith("serie:") else ("nom", ref)
+    """Disque de l'inventaire désigné par « sda » ou « serial:XXXX »."""
+    cle, v = ("serie", ref[7:]) if ref.startswith("serial:") else ("nom", ref)
     return next((d for d in inv["disques"] if d[cle] == v), None)
 
 
@@ -85,12 +85,12 @@ def controler(p, n, inv):
     """Compare les choix du projet au matériel réellement présent."""
     A = []
     for d in n["disques"] + n["donnees"] + n["osd"] + ([n["osd_db"]] if n["osd_db"] else []):
-        if not d.startswith("modele:") and not trouver(inv, d):
+        if not d.startswith("model:") and not trouver(inv, d):
             A.append(("erreur", f"{n['nom']} : disque {d} absent de l'inventaire"))
     for m in n["cartes"] + n["cartes2"]:
         if m != "*" and m not in [x for c in inv["cartes"] for x in (c["mac"].lower(), c["nom"])]:
             A.append(("erreur", f"{n['nom']} : carte réseau {m} absente de l'inventaire"))
-    T = [trouver(inv, d) for d in n["disques"] if not d.startswith("modele:")]
+    T = [trouver(inv, d) for d in n["disques"] if not d.startswith("model:")]
     T = [d for d in T if d]
     for d in T:
         if d["taille"] < 16e9:

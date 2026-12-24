@@ -1,4 +1,4 @@
-"""Interface : fenêtres whiptail, ou questions en texte simple (--texte, ou whiptail absent).
+"""Interface : fenêtres whiptail, ou questions en texte simple (--text, ou whiptail absent).
 Toutes les méthodes renvoient None quand l'utilisateur veut revenir en arrière."""
 import getpass
 import os

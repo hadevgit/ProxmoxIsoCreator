@@ -1,0 +1,131 @@
+# Exemple. Copiez-le dans ~/proxmox-iso-builder/<nom>/project.toml, puis « pib setup <nom> » pour définir
+# le mot de passe root (vide exprès ici) et la clé SSH, et adapter le reste.
+# Trois nœuds, PVE01 à PVE03 : LACP et VLAN d'administration, second réseau pour Ceph, NVMe pour les OSD.
+[project]
+name = "production"
+type = "cluster"
+pve_version = "9.3-1"
+site = "PARIS1"
+domain = "prod.lan"
+
+[system]
+email = "admin@example.com"
+repository = "enterprise"
+
+[network]
+gateway = "10.0.10.1"
+dns = ["10.0.10.2", "10.0.10.3"]
+admin_vlan = 10
+bond = "802.3ad"
+hash_policy = "layer3+4"
+second_bridge = true
+second_bond = "802.3ad"
+second_mtu = 9000
+
+[naming]
+template = "{site}-{role}-{id}"
+
+[disks]
+fs = "zfs"
+raid = "raid1"
+
+[cluster]
+name = "production"
+
+[ceph]
+enabled = true
+version = "tentacle"
+pool = "vm-ceph"
+size = 3
+min_size = 2
+cephfs = true
+
+[[nodes]]
+name = "pve01"
+ip = "10.0.10.11/24"
+nics = ["bc:24:11:01:01:01", "bc:24:11:01:01:02"]
+nics2 = ["bc:24:11:01:01:03", "bc:24:11:01:01:04"]
+disks = ["serial:SYS1A", "serial:SYS1B"]
+osd = ["nvme0n1", "nvme1n1", "nvme2n1", "nvme3n1"]
+
+[[nodes]]
+name = "pve02"
+ip = "10.0.10.12/24"
+nics = ["bc:24:11:01:02:01", "bc:24:11:01:02:02"]
+nics2 = ["bc:24:11:01:02:03", "bc:24:11:01:02:04"]
+disks = ["serial:SYS2A", "serial:SYS2B"]
+osd = ["nvme0n1", "nvme1n1", "nvme2n1", "nvme3n1"]
+
+[[nodes]]
+name = "pve03"
+ip = "10.0.10.13/24"
+nics = ["bc:24:11:01:03:01", "bc:24:11:01:03:02"]
+nics2 = ["bc:24:11:01:03:03", "bc:24:11:01:03:04"]
+disks = ["serial:SYS3A", "serial:SYS3B"]
+osd = ["nvme0n1", "nvme1n1", "nvme2n1", "nvme3n1"]
+
+[[vlans]]
+id = 10
+role = "admin"
+
+[[vlans]]
+id = 20
+role = "cluster"
+network = "10.10.20.0/24"
+bridge = "vmbr0"
+
+[[vlans]]
+id = 30
+role = "ceph-public"
+network = "10.10.30.0/24"
+bridge = "vmbr1"
+
+[[vlans]]
+id = 40
+role = "ceph-internal"
+network = "10.10.40.0/24"
+bridge = "vmbr1"
+
+[[vlans]]
+id = 50
+role = "storage"
+network = "10.10.50.0/24"
+bridge = "vmbr1"
+
+[[vlans]]
+id = 60
+role = "migration"
+network = "10.10.60.0/24"
+bridge = "vmbr1"
+
+[[vlans]]
+id = 70
+role = "backup"
+network = "10.10.70.0/24"
+bridge = "vmbr0"
+
+[[vlans]]
+id = 100
+role = "vm"
+bridge = "vmbr0"
+
+[[storages]]
+id = "san1"
+type = "iscsi"
+portal = "10.10.50.10"
+target = "iqn.2005-10.org.example:proxmox"
+lvm = true
+
+[[storages]]
+id = "windows"
+type = "cifs"
+server = "10.10.50.20"
+share = "iso"
+username = "proxmox"
+content = ["iso"]
+
+[backup]
+enabled = true
+server = "10.10.70.5"
+datastore = "production"
+username = "pve@pbs!cluster"

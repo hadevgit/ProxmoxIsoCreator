@@ -1,6 +1,6 @@
 #!/bin/bash
 # VLAN des machines virtuelles : une zone SDN par pont, un réseau nommé par VLAN. Choisissables par leur nom dans l'interface web.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 premier || exit 0
 [ "${#VLANS_VM[@]}" -gt 0 ] || { info "aucun VLAN de VM"; exit 0; }
 existe() { ! simule && pvesh get "$1" --output-format json >/dev/null 2>&1; }

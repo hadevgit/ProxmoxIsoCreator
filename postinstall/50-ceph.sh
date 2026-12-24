@@ -1,10 +1,10 @@
 #!/bin/bash
-# Ceph. usage : 50-ceph.sh installer|init|mon|mgr|osd|pool
-. "$(dirname "$0")/commun.sh"
+# Ceph. usage : 50-ceph.sh install|init|mon|mgr|osd|pool
+. "$(dirname "$0")/common.sh"
 [ "$CEPH" = 1 ] || { info "Ceph non demandé"; exit 0; }
 service() { ! simule && systemctl is-active --quiet "ceph-$1@$NOEUD"; }
 case ${1:-} in
-  installer)
+  install)
     if ! simule && command -v ceph-osd >/dev/null; then info "Ceph déjà installé"; exit 0; fi
     # apt demande une confirmation : « yes » y répond
     info "+ pveceph install --repository $DEPOT --version $CEPH_VERSION"
@@ -36,5 +36,5 @@ case ${1:-} in
     if [ "$CEPHFS" = 1 ]; then
       if ! simule && ceph fs ls -f json | grep '"name":"cephfs"' >/dev/null; then info "CephFS déjà présent"; else x pveceph fs create --name cephfs --add-storage 1; fi
     fi ;;
-  *) erreur "usage : $0 installer|init|mon|mgr|osd|pool" ;;
+  *) erreur "usage : $0 install|init|mon|mgr|osd|pool" ;;
 esac

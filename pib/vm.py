@@ -13,11 +13,11 @@ def commande(p, n, iso, dossier, port_ssh, port_web, memoire=3072, graphique=Fal
     """Disques et cartes conformes au projet : mêmes noms, mêmes numéros de série, mêmes adresses MAC."""
     if p["reseau"]["vlan_admin"]:
         raise Erreur("essai en VM impossible avec un VLAN d'administration : le réseau virtuel de QEMU ne gère pas les étiquettes")
-    if n["disques"][0].startswith("modele:"):
+    if n["disques"][0].startswith("model:"):
         raise Erreur("essai en VM impossible quand les disques sont choisis par modèle")
     os.makedirs(dossier, exist_ok=True)
     disques = n["disques"] + n["donnees"] + n["osd"]
-    if not n["disques"][0].startswith("serie:"):        # par nom : disques dans l'ordre alphabétique
+    if not n["disques"][0].startswith("serial:"):        # par nom : disques dans l'ordre alphabétique
         disques = sorted(disques)
     cmd = ["qemu-system-x86_64", "-name", n["nom"], "-machine", "q35", "-m", str(memoire), "-smp", "2", "-device", "ahci,id=ahci1", "-device", "ahci,id=ahci2"]
     cmd += ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else ["-cpu", "max"]
@@ -27,7 +27,7 @@ def commande(p, n, iso, dossier, port_ssh, port_web, memoire=3072, graphique=Fal
         f = os.path.join(dossier, f"disque{i}.qcow2")
         if not os.path.exists(f):
             subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", f, "40G" if d in n["disques"] else "20G"], check=True)
-        serie = d[6:] if d.startswith("serie:") else f"PIB{i:04d}"
+        serie = d[7:] if d.startswith("serial:") else f"PIB{i:04d}"
         cmd += ["-drive", f"file={f},if=none,id=d{i},format=qcow2,discard=unmap,cache=unsafe",
                 "-device", f"ide-hd,drive=d{i},bus=ahci{1 + i // 6}.{i % 6},serial={serie[:20]},bootindex={i + 1}"]
     if iso:

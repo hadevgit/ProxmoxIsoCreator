@@ -109,7 +109,7 @@ class TestAssistant(Cas):
 
     def test_inventaire(self):
         materiel.enregistrer(self.fichier, "pve01", inventaire())
-        r = Robot({**BASE, "Adresse IP du serveur": "192.168.1.50/24", "organisation": "zfs", "disques SYSTÈME": ["serie:BBB", "serie:CCC"]})
+        r = Robot({**BASE, "Adresse IP du serveur": "192.168.1.50/24", "organisation": "zfs", "disques SYSTÈME": ["serial:BBB", "serial:CCC"]})
         p, fini = self.lancer(r)
         self.assertTrue(fini)
         self.assertEqual(p["noeuds"][0]["cartes"], ["bc:24:11:00:00:01"])
@@ -117,13 +117,13 @@ class TestAssistant(Cas):
 
     def test_questions_en_texte(self):
         """Interface texte réelle, à travers la commande pib."""
-        env = {**os.environ, "PIB_PROJETS": self.tmp, "HOME": self.tmp, "https_proxy": "http://127.0.0.1:9"}      # aucun accès réseau
+        env = {**os.environ, "PIB_PROJECTS": self.tmp, "HOME": self.tmp, "https_proxy": "http://127.0.0.1:9"}      # aucun accès réseau
         os.makedirs(os.path.join(self.tmp, "t"))
         p = modele.nouveau("t")
         p["systeme"].update(mot_de_passe_hash=HASH, cles_ssh=[CLE], email="a@example.com")
         p["noeuds"] = [modele.noeud(nom="pve01", ip="192.168.1.9/24", cartes=["*"], disques=["sda"])]
-        modele.enregistrer(p, os.path.join(self.tmp, "t", "projet.toml"))
-        r = subprocess.run([os.path.join(RACINE, "pib.sh"), "--texte", "assistant", "t"], input="\n" * 60, text=True, capture_output=True, env=env)
+        modele.enregistrer(p, os.path.join(self.tmp, "t", "project.toml"))
+        r = subprocess.run([os.path.join(RACINE, "pib.sh"), "--text", "setup", "t"], input="\n" * 60, text=True, capture_output=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Le projet est valide", r.stdout, r.stdout[-1500:])
 

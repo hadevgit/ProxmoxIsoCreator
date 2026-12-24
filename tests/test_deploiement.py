@@ -26,7 +26,7 @@ class PostInstallation(Cas):
         return "\n".join(L)
 
     def test_syntaxe_bash(self):
-        for f in glob.glob(os.path.join(RACINE, "postinstall", "*.sh")) + glob.glob(os.path.join(RACINE, "*.sh")) + glob.glob(os.path.join(RACINE, "outils", "*.sh")):
+        for f in glob.glob(os.path.join(RACINE, "postinstall", "*.sh")) + glob.glob(os.path.join(RACINE, "*.sh")) + glob.glob(os.path.join(RACINE, "tools", "*.sh")):
             subprocess.run(["bash", "-n", f], check=True)
 
     def test_serveur_simple_ne_fait_que_le_necessaire(self):
@@ -61,6 +61,14 @@ class PostInstallation(Cas):
         self.assertIn("--type bond --slaves nic_bc241101010", t.replace("\\", ""))
         self.assertIn("--mtu 9000", t)
 
+    def test_simulation_d_une_seule_etape(self):
+        L = []
+        with mock.patch.object(deploiement, "journal", L.append):
+            deploiement.simuler(exemple(4), self.fichier, ["network"])
+        self.assertEqual([l for l in L if l.startswith("\n==")], ["\n== Réseau et VLAN"])
+        with self.assertRaisesRegex(Erreur, "étape inconnue : reseau"):
+            deploiement.simuler(exemple(4), self.fichier, ["reseau"])
+
     def test_vrai_nom_de_noeud(self):
         for f in (Path(__file__).resolve().parent.parent / "postinstall").glob("*.sh"):
             self.assertNotIn("/nodes/localhost", f.read_text(), f.name)
@@ -78,7 +86,7 @@ class PostInstallation(Cas):
 
     def test_refus_hors_proxmox(self):
         D = deploiement.preparer(exemple(1), self.fichier)
-        r = subprocess.run(["bash", "10-depots.sh"], cwd=D["pve01"], capture_output=True, text=True)
+        r = subprocess.run(["bash", "10-repos.sh"], cwd=D["pve01"], capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("ERREUR", r.stderr)
 
@@ -91,7 +99,7 @@ class PostInstallation(Cas):
             with open(os.path.join(b, "lsblk"), "w") as f:
                 f.write(f"#!/bin/bash\n[[ $* == *-dno* ]] && {{ echo disk; exit; }}\nprintf '%s\\n' '{contenu}'\n")
             os.chmod(os.path.join(b, "lsblk"), 0o755)
-            s = "id(){ echo 0; }; pveversion(){ :; }; hostname(){ echo pve01; }; . ./commun.sh; disque_vierge /dev/sdz"
+            s = "id(){ echo 0; }; pveversion(){ :; }; hostname(){ echo pve01; }; . ./common.sh; disque_vierge /dev/sdz"
             r = subprocess.run(["bash", "-c", s], cwd=D, capture_output=True, text=True, env={**os.environ, "PATH": b + ":" + os.environ["PATH"]})
             self.assertEqual(r.returncode == 0, ok, (contenu, r.stderr))
 
@@ -106,7 +114,7 @@ class Confirmation(Cas):
         p = exemple(3)
         with mock.patch("sys.stdin") as s, mock.patch.object(iso, "obtenir") as o, mock.patch("builtins.print"):
             s.isatty.return_value = False
-            with self.assertRaisesRegex(Erreur, "confirme-effacement pve02"):
+            with self.assertRaisesRegex(Erreur, "confirm-wipe pve02"):
                 cli.mode_iso(p, self.fichier, confirme=["pve01"])
             o.assert_not_called()
 
@@ -209,7 +217,7 @@ class MachineVirtuelle(Cas):
 class Recreer(Cas):
     def setUp(self):
         super().setUp()
-        self.f = os.path.join(self.tmp, "projet.toml")
+        self.f = os.path.join(self.tmp, "project.toml")
         p = exemple(1)
         p["projet"]["version_pve"] = "9.2-1"
         self.nom = p["noeuds"][0]["nom"]
@@ -226,7 +234,7 @@ class Recreer(Cas):
 
     def test_derniere_version(self):
         avant = modele.charger(self.f)
-        self.assertFalse(cli.principal(["recreer", self.f, "--confirme-effacement", self.nom]))
+        self.assertFalse(cli.principal(["recreate", self.f, "--confirm-wipe", self.nom]))
         self.assertEqual(self.L, [("9.4-1", f"{self.nom}-pve9.4-1-EFFACE-DISQUES.iso")])
         apres = modele.charger(self.f)
         self.assertEqual(apres["projet"].pop("version_pve"), "9.4-1")
@@ -243,7 +251,7 @@ class Recreer(Cas):
         self.assertEqual(self.version(), "9.2-1")
 
     def test_confirmation_exigee(self):
-        with open(os.devnull) as h, mock.patch.object(cli.sys, "stdin", h), self.assertRaisesRegex(Erreur, "confirme-effacement"):
+        with open(os.devnull) as h, mock.patch.object(cli.sys, "stdin", h), self.assertRaisesRegex(Erreur, "confirm-wipe"):
             cli.mode_recreer(modele.charger(self.f), self.f)
         self.assertEqual((self.L, self.version()), ([], "9.2-1"))
 

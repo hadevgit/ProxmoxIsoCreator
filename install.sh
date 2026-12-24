@@ -1,13 +1,13 @@
 #!/bin/bash
 # Installe ce qu'il faut pour Proxmox ISO Builder sur Debian ou Ubuntu, et la commande « pib ».
 # usage : ./install.sh                (demande sudo)
-#         ./install.sh --sans-sudo   (tout dans votre dossier personnel, aucun droit particulier)
+#         ./install.sh --no-sudo   (tout dans votre dossier personnel, aucun droit particulier)
 set -euo pipefail
 R=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 command -v apt-get >/dev/null || { echo "Debian ou Ubuntu attendu (apt-get introuvable)"; exit 1; }
 [ "$(dpkg --print-architecture)" = amd64 ] || { echo "L'outil officiel Proxmox n'est fourni ici que pour amd64."; exit 1; }
 SANS=0
-case ${1:-} in --sans-sudo) SANS=1 ;; "") ;; *) echo "usage : ./install.sh [--sans-sudo]"; exit 1 ;; esac
+case ${1:-} in --no-sudo) SANS=1 ;; "") ;; *) echo "usage : ./install.sh [--no-sudo]"; exit 1 ;; esac
 S=(); [ "$(id -u)" = 0 ] || S=(sudo)
 OUTIL=proxmox-auto-install-assistant
 PRIVE=/opt/proxmox-iso-builder/outil; BIN=/usr/local/bin
@@ -38,7 +38,7 @@ if [ $SANS = 1 ]; then
     chmod 755 "$T/prive/xorriso"
   fi
 else
-  if [ "$(id -u)" != 0 ] && ! sudo -v; then echo "Pas de droits sudo ? Lancez : ./install.sh --sans-sudo"; exit 1; fi
+  if [ "$(id -u)" != 0 ] && ! sudo -v; then echo "Pas de droits sudo ? Lancez : ./install.sh --no-sudo"; exit 1; fi
   P=(python3 curl xorriso whiptail openssl openssh-client ca-certificates udev iproute2 util-linux)
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || P+=(python3-tomli)
   echo "Paquets nécessaires : ${P[*]}"

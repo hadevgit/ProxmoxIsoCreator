@@ -130,7 +130,7 @@ def executer(args):
     """Lance l'outil officiel et rend (code, sortie)."""
     for x in (OUTIL, "xorriso"):
         if not shutil.which(x):
-            raise Erreur(f"{x} est absent : lancez ./install.sh (ou ./install.sh --sans-sudo)")
+            raise Erreur(f"{x} est absent : lancez ./install.sh (ou ./install.sh --no-sudo)")
     r = subprocess.run([OUTIL, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return r.returncode, r.stdout.strip()
 

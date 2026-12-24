@@ -1,6 +1,6 @@
 #!/bin/bash
 # DNS, second pont (vmbr1), VLAN et adresses des nœuds. Retour arrière automatique si la passerelle ne répond plus.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 trap '' HUP            # une coupure SSH ne doit pas interrompre le retour arrière
 I=/etc/network/interfaces
 N=/nodes/$NOEUD/network

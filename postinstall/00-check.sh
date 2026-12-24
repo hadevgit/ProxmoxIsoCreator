@@ -1,6 +1,6 @@
 #!/bin/bash
 # Contrôles en lecture seule avant toute modification.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 simule && { info "simulation : contrôles matériels ignorés"; exit 0; }
 v=$(pveversion | sed -n 's#^pve-manager/\([0-9]*\)\..*#\1#p')
 info "$(pveversion)"

@@ -2,7 +2,7 @@
 import datetime
 import os
 
-from . import VERSION, deploiement, materiel, modele, tomlio
+from . import VERSION, deploiement, materiel, modele, noms, tomlio
 
 
 def _tableau(tete, lignes):
@@ -43,7 +43,7 @@ def texte(p, fichier, anomalies):
         t("À reporter sur le switch : ces VLAN doivent passer étiquetés sur les ports des serveurs.\n")
     if p["stockages"]:
         t("## Stockages en réseau\n")
-        t(_tableau(["Nom", "Type", "Paramètres"], [[s["id"], s["type"], ", ".join(f"{k} {v}" for k, v in s.items() if k not in ("id", "type"))] for s in p["stockages"]]))
+        t(_tableau(["Nom", "Type", "Paramètres"], [[s["id"], s["type"], ", ".join(f"{noms.fichier('stockages', k)} {v}" for k, v in s.items() if k not in ("id", "type"))] for s in p["stockages"]]))
     if p["ha_ressources"] or p["replications"]:
         t("## Haute disponibilité et réplication\n")
         t(_tableau(["Machine", "Réglage"], [[h["ressource"], "HA, nœuds préférés : " + (", ".join(h.get("noeuds", [])) or "tous")] for h in p["ha_ressources"]]

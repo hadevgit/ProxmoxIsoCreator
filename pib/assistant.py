@@ -408,7 +408,7 @@ class Assistant:
         inv = materiel.lire(self.fichier, n["nom"])
         O = [("garder", "Garder l'inventaire enregistré")] if inv else []
         O += [("manuel", "Saisir à la main (MAC et disques)"), ("ssh", "Le détecter par SSH (serveur déjà démarré sous Linux)"),
-              ("fichier", "Lire un fichier créé par outils/inventaire.sh sur le serveur"), ("local", "Détecter CETTE machine (c'est elle qui sera installée)")]
+              ("fichier", "Lire un fichier créé par tools/inventory.sh sur le serveur"), ("local", "Détecter CETTE machine (c'est elle qui sera installée)")]
         while True:
             r = self.ui.menu(self.titre, f"Matériel de {n['nom']} : disques et cartes réseau.", O, "garder" if inv else "manuel")
             if r is None:
@@ -481,7 +481,7 @@ class Assistant:
         texte = f"{n['nom']} : disques {usage}."
         pris = [d for c in ("disques", "donnees", "osd") if c != cle for d in n[c]] if cle != "disques" else []
         if inv and inv["disques"]:
-            O = [("serie:" + d["serie"] if d["serie"] and " " not in d["serie"] else d["nom"], materiel.libelle_disque(d)) for d in inv["disques"]]
+            O = [("serial:" + d["serie"] if d["serie"] and " " not in d["serie"] else d["nom"], materiel.libelle_disque(d)) for d in inv["disques"]]
             O = [(t, l) for t, l in O if t not in pris]
             r = self.ui.cases(self.titre, texte, O, n[cle]) if O else []
             while r == [] and not facult:
@@ -500,7 +500,7 @@ class Assistant:
                 return "disque déjà utilisé : " + " ".join(set(L) & set(pris))
             return None if len(set(L)) == len(L) else "disque en double"
         nb = V.RAID[self.p["disques"]["fs"]].get(self.p["disques"]["raid"], 1) if cle == "disques" else 0
-        return self.saisie(n, cle, texte + "\nNoms (sda, nvme0n1) ou numéros de série (serie:S4EWNX0), séparés par des espaces." + (f"\n{nb} disque(s) au minimum." if nb else
+        return self.saisie(n, cle, texte + "\nNoms (sda, nvme0n1) ou numéros de série (serial:S4EWNX0), séparés par des espaces." + (f"\n{nb} disque(s) au minimum." if nb else
                            "\nVide = aucun."), test, str.split, defaut=" ".join(f"sd{x}" for x in "abcdefgh"[:nb]) if nb else None)
 
     def stockages(self):

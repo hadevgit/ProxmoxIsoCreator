@@ -1,6 +1,6 @@
 #!/bin/bash
 # Dépôts de paquets, puis mises à jour.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 S=/etc/apt/sources.list.d
 desactiver() {
   [ -e "$1" ] || return 0

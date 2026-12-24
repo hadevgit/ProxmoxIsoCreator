@@ -1,7 +1,7 @@
 #!/bin/bash
 # Inventaire matériel en lecture seule : disques et cartes réseau, au format JSON.
 # À lancer sur le futur serveur (Debian/Ubuntu live, SystemRescue ou Proxmox), en root de préférence :
-#   bash inventaire.sh > pve01.json
+#   bash inventory.sh > pve01.json
 set -euo pipefail
 command -v lsblk >/dev/null && command -v udevadm >/dev/null || { echo "lsblk et udevadm sont nécessaires" >&2; exit 1; }
 

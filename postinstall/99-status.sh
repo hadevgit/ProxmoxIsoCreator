@@ -1,6 +1,6 @@
 #!/bin/bash
 # État du nœud, en lecture seule.
-. "$(dirname "$0")/commun.sh"
+. "$(dirname "$0")/common.sh"
 simule && exit 0
 t() { echo; echo "--- $1"; shift; "$@" 2>&1 || true; }
 t "Version" pveversion
